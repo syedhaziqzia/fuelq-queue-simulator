@@ -17,10 +17,19 @@ public partial class EmpiricalDataView : UserControl
 
     private void GenerateBaseline_Click(object sender, RoutedEventArgs e)
     {
-        _records = DatasetIngestionEngine.GenerateAndSave();
+        try
+        {
+            _records = DatasetIngestionEngine.GenerateAndSave();
+            StatusRecords.Text = $"● {_records.Count} synthetic records generated & saved";
+        }
+        catch (Exception ex)
+        {
+            _records = DatasetIngestionEngine.Generate();
+            StatusRecords.Text = $"● {_records.Count} synthetic records generated (could not write CSV: {ex.Message})";
+        }
+
         RefreshGrid();
-        StatusRecords.Text    = $"● {_records.Count} synthetic records generated & saved";
-        StatusSession.Text    = "Synthetic baseline (seed 2026), not field data";
+        StatusSession.Text        = "Synthetic baseline (seed 2026), not field data";
         StatusOutliers.Visibility = Visibility.Collapsed;
         UpdateHistograms();
     }
@@ -34,10 +43,23 @@ public partial class EmpiricalDataView : UserControl
         };
         if (dlg.ShowDialog() != true) return;
 
-        _records = DatasetIngestionEngine.LoadFromCsv(dlg.FileName);
+        try
+        {
+            _records = DatasetIngestionEngine.LoadFromCsv(dlg.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not read CSV file:\n{ex.Message}", "Load CSV",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         RefreshGrid();
-        StatusRecords.Text = $"● {_records.Count} records loaded from {System.IO.Path.GetFileName(dlg.FileName)}";
-        StatusSession.Text = "Loaded from CSV";
+        string fileName = System.IO.Path.GetFileName(dlg.FileName);
+        StatusRecords.Text = _records.Count > 0
+            ? $"● {_records.Count} records loaded from {fileName}"
+            : $"⚠ 0 valid records found in {fileName} (expected 14-column .csv)";
+        StatusSession.Text        = _records.Count > 0 ? "Loaded from CSV" : "No valid rows loaded";
         StatusOutliers.Visibility = Visibility.Collapsed;
         UpdateHistograms();
     }
@@ -66,7 +88,14 @@ public partial class EmpiricalDataView : UserControl
 
     private void UpdateHistograms()
     {
-        if (_records.Count == 0) return;
+        if (_records.Count == 0)
+        {
+            IatHistogram.Values = null;
+            IatHistogram.Labels = null;
+            SvcHistogram.Values = null;
+            SvcHistogram.Labels = null;
+            return;
+        }
 
         const int bins = 12;
         // IAT histogram

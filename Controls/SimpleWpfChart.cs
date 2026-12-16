@@ -49,6 +49,10 @@ public class SimpleWpfChart : FrameworkElement
 
     // Line chart series (list of (x,y) point arrays)
     private List<(double[] X, double[] Y, Color Color, string Label)> _series = [];
+    private Pen[] _seriesPens = [];
+    private Brush[] _seriesSwatches = [];
+    private LinearGradientBrush? _singleAreaFill;
+    private double _cachedXMin, _cachedXMax = 1, _cachedYMax = 1;
 
     // Line/area geometries cached per data set and size, so the reveal animation only re-clips
     private readonly Dictionary<(int Series, bool Area), StreamGeometry> _geoCache = new();
@@ -66,6 +70,44 @@ public class SimpleWpfChart : FrameworkElement
     public void SetSeries(List<(double[] X, double[] Y, Color Color, string Label)> series)
     {
         _series = series;
+
+        // Pre-compute global bounds and frozen drawing resources once per dataset
+        double xMin = double.MaxValue, xMax = double.MinValue, yMax = double.MinValue;
+        _seriesPens = new Pen[series.Count];
+        _seriesSwatches = new Brush[series.Count];
+        for (int i = 0; i < series.Count; i++)
+        {
+            var (xs, ys, color, _) = series[i];
+            foreach (double x in xs) { if (x < xMin) xMin = x; if (x > xMax) xMax = x; }
+            foreach (double y in ys) { if (y > yMax) yMax = y; }
+
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            _seriesSwatches[i] = brush;
+
+            var pen = new Pen(brush, 2) { LineJoin = PenLineJoin.Bevel };
+            pen.Freeze();
+            _seriesPens[i] = pen;
+        }
+        if (xMin == double.MaxValue) { xMin = 0; xMax = 1; }
+        if (xMax <= xMin) xMax = xMin + 1;
+        if (yMax <= 0) yMax = 1;
+        _cachedXMin = xMin;
+        _cachedXMax = xMax;
+        _cachedYMax = yMax * 1.1;
+
+        if (series.Count == 1)
+        {
+            var c = series[0].Color;
+            _singleAreaFill = new LinearGradientBrush(Color.FromArgb(70, c.R, c.G, c.B),
+                                                      Color.FromArgb(0, c.R, c.G, c.B), 90);
+            _singleAreaFill.Freeze();
+        }
+        else
+        {
+            _singleAreaFill = null;
+        }
+
         PlayReveal();
         InvalidateVisual();
     }
@@ -73,10 +115,28 @@ public class SimpleWpfChart : FrameworkElement
     /// <summary>Draws the chart in: lines sweep left → right, bars grow up one after another.</summary>
     private void PlayReveal()
     {
-        BeginAnimation(RevealProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900))
+        // Clear bitmap cache while animating so frames render cleanly, then cache as a GPU texture once settled
+        CacheMode = null;
+        var anim = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(550))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        });
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        anim.Completed += (_, _) =>
+        {
+            Reveal = 1.0;
+            // Cache complex line charts as a native-DPI ClearType texture so scrolling stays smooth & razor-sharp
+            if (Mode == ChartMode.Line)
+            {
+                CacheMode = new BitmapCache
+                {
+                    RenderAtScale = _dpi > 0 ? _dpi : 1.0,
+                    SnapsToDevicePixels = true,
+                    EnableClearType = true
+                };
+            }
+        };
+        BeginAnimation(RevealProperty, anim);
     }
 
     // ── Brushes & Pens ("forecourt at night" palette) ─────────────
@@ -195,17 +255,7 @@ public class SimpleWpfChart : FrameworkElement
         double plotW = w - padL - padR;
         double plotH = h - padT - padB;
 
-        // Find global X/Y range
-        double xMin = double.MaxValue, xMax = double.MinValue;
-        double yMax = double.MinValue;
-        foreach (var (xs, ys, _, _) in _series)
-        {
-            foreach (double x in xs) { if (x < xMin) xMin = x; if (x > xMax) xMax = x; }
-            foreach (double y in ys) { if (y > yMax) yMax = y; }
-        }
-        if (xMax <= xMin) xMax = xMin + 1;
-        if (yMax <= 0) yMax = 1;
-        yMax *= 1.1;
+        double xMin = _cachedXMin, xMax = _cachedXMax, yMax = _cachedYMax;
 
         // Grid
         for (int g = 0; g <= 4; g++)
@@ -226,8 +276,10 @@ public class SimpleWpfChart : FrameworkElement
         dc.DrawLine(AxisPen, new Point(padL, padT), new Point(padL, padT + plotH));
         dc.DrawLine(AxisPen, new Point(padL, padT + plotH), new Point(padL + plotW, padT + plotH));
 
-        // Series: clipped to a window that sweeps left → right while Reveal runs
-        dc.PushClip(new RectangleGeometry(new Rect(0, 0, padL + plotW * Reveal + 2, h)));
+        // Series: clipped to a window that sweeps left → right only while Reveal is animating
+        bool clipping = Reveal < 0.999;
+        if (clipping)
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, padL + plotW * Reveal + 2, h)));
         bool single = _series.Count == 1;
         if (!ReferenceEquals(_geoKey.Series, _series) || _geoKey.W != w || _geoKey.H != h)
         {
@@ -236,34 +288,28 @@ public class SimpleWpfChart : FrameworkElement
         }
         for (int s = 0; s < _series.Count; s++)
         {
-            var (xs, ys, color, _) = _series[s];
+            var (xs, ys, _, _) = _series[s];
             if (xs.Length == 0) continue;
-            var pen = new Pen(new SolidColorBrush(color), 2) { LineJoin = PenLineJoin.Round };
-            pen.Freeze();
             var geo = Cached(s, false, () => BuildLine(xs, ys, xMin, xMax, yMax, padL, padT, plotW, plotH, closeToBase: false));
-            dc.DrawGeometry(null, pen, geo);
+            dc.DrawGeometry(null, _seriesPens[s], geo);
 
             // A single series gets a soft area fill so its shape reads at a glance
-            if (single)
+            if (single && _singleAreaFill != null)
             {
-                var fill = new LinearGradientBrush(Color.FromArgb(70, color.R, color.G, color.B),
-                                                   Color.FromArgb(0, color.R, color.G, color.B), 90);
-                fill.Freeze();
-                dc.DrawGeometry(fill, null, Cached(s, true, () => BuildLine(xs, ys, xMin, xMax, yMax, padL, padT, plotW, plotH, closeToBase: true)));
+                dc.DrawGeometry(_singleAreaFill, null, Cached(s, true, () => BuildLine(xs, ys, xMin, xMax, yMax, padL, padT, plotW, plotH, closeToBase: true)));
             }
         }
-        dc.Pop();
+        if (clipping)
+            dc.Pop();
 
         // Legend (only needed when several series share the chart)
         if (_series.Count > 1)
         {
             double lx = padL + 10, ly = padT + 4;
-            foreach (var (_, _, color, label) in _series)
+            for (int s = 0; s < _series.Count; s++)
             {
-                var swatch = new SolidColorBrush(color);
-                swatch.Freeze();
-                dc.DrawRoundedRectangle(swatch, null, new Rect(lx, ly + 4, 12, 4), 2, 2);
-                DrawText(dc, label, lx + 17, ly - 1, TextBrush, 9.5, TextAlignment.Left);
+                dc.DrawRoundedRectangle(_seriesSwatches[s], null, new Rect(lx, ly + 4, 12, 4), 2, 2);
+                DrawText(dc, _series[s].Label, lx + 17, ly - 1, TextBrush, 9.5, TextAlignment.Left);
                 ly += 15;
             }
         }
@@ -295,7 +341,44 @@ public class SimpleWpfChart : FrameworkElement
             var first = P(0);
             ctx.BeginFigure(closeToBase ? new Point(first.X, baseY) : first, closeToBase, closeToBase);
             if (closeToBase) ctx.LineTo(first, false, false);
-            for (int i = 1; i < xs.Length; i++) ctx.LineTo(P(i), true, false);
+
+            const int MaxDirectPoints = 600;
+            if (xs.Length <= MaxDirectPoints)
+            {
+                for (int i = 1; i < xs.Length; i++) ctx.LineTo(P(i), true, false);
+            }
+            else
+            {
+                // Min/max bucket decimation preserves all visual peaks & troughs while keeping geometry lightweight
+                const int Buckets = 250;
+                int interior = xs.Length - 2;
+                for (int b = 0; b < Buckets; b++)
+                {
+                    int start = 1 + (int)((long)b * interior / Buckets);
+                    int end   = 1 + (int)((long)(b + 1) * interior / Buckets);
+                    if (end <= start) continue;
+
+                    int minIdx = start, maxIdx = start;
+                    double minY = ys[start], maxY = ys[start];
+                    for (int i = start + 1; i < end; i++)
+                    {
+                        if (ys[i] < minY) { minY = ys[i]; minIdx = i; }
+                        if (ys[i] > maxY) { maxY = ys[i]; maxIdx = i; }
+                    }
+                    if (minIdx <= maxIdx)
+                    {
+                        ctx.LineTo(P(minIdx), true, false);
+                        if (maxIdx != minIdx) ctx.LineTo(P(maxIdx), true, false);
+                    }
+                    else
+                    {
+                        ctx.LineTo(P(maxIdx), true, false);
+                        ctx.LineTo(P(minIdx), true, false);
+                    }
+                }
+                ctx.LineTo(P(xs.Length - 1), true, false);
+            }
+
             if (closeToBase) ctx.LineTo(new Point(P(xs.Length - 1).X, baseY), false, false);
         }
         geo.Freeze();

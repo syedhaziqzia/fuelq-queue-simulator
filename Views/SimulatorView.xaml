@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:FuelQ.Controls"
              Background="{StaticResource CanvasBackground}"
              FontFamily="{StaticResource BodyFont}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,20,28,32">
 
             <!-- ══ PAGE HEADER ══ -->
@@ -190,7 +190,7 @@
                         <!-- Action Buttons -->
                         <TextBlock Text="EXECUTE SIMULATION RUN" Style="{StaticResource FieldLabel}"/>
                         <Button x:Name="BtnRunSim" Content="▶  Run Discrete Event Simulation" Style="{StaticResource PrimaryButton}" Click="RunSim_Click" Height="40" Margin="0,0,0,8"/>
-                        <Button Content="↺  Reset Defaults" Style="{StaticResource SecondaryButton}" Click="ResetSim_Click" Height="36"/>
+                        <Button x:Name="BtnResetSim" Content="↺  Reset Defaults" Style="{StaticResource SecondaryButton}" Click="ResetSim_Click" Height="36"/>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -289,7 +289,7 @@
                     <StackPanel>
                         <TextBlock Text="SIMULATED VS. THEORETICAL QUEUEING COMPARISON" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Side-by-side verification of stochastic DES outcome against theoretical Kendall steady-state formulas" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
-                        <DataGrid x:Name="GridComparison" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                        <DataGrid x:Name="GridComparison" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Performance Measure" Binding="{Binding MetricName}" Width="200"/>
@@ -332,7 +332,7 @@
                     <StackPanel>
                         <TextBlock Text="SECTION 1: PSEUDO-RANDOM NUMBER DRAWS" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Random variates (0 &lt; R &lt; 1) sampled via inverse transform for Arrival and Service intervals" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
-                        <DataGrid x:Name="GridRandomNumbers" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="240"
+                        <DataGrid x:Name="GridRandomNumbers" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="240" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Customer #" Binding="{Binding CustomerNumber}" Width="100"/>
@@ -350,7 +350,7 @@
                     <StackPanel>
                         <TextBlock Text="SECTION 2: EVENT-BY-EVENT SIMULATION TABLE" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Complete chronological trace of arrival, queue entry, pump assignment, fueling start/end, and departure" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
-                        <DataGrid x:Name="GridEventTable" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="300"
+                        <DataGrid x:Name="GridEventTable" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="300" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Cust #" Binding="{Binding CustomerNumber}" Width="65"/>
@@ -374,7 +374,7 @@
                     <StackPanel>
                         <TextBlock Text="SECTION 3: PERIODIC / HOURLY PERFORMANCE BREAKDOWN" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Interval metrics demonstrating queuing dynamics and server utilization across the simulation duration" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
-                        <DataGrid x:Name="GridHourly" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="220"
+                        <DataGrid x:Name="GridHourly" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="220" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Period Interval" Binding="{Binding HourPeriod}" Width="180"/>

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using FuelQ.Simulation;
 
@@ -11,6 +12,8 @@ namespace FuelQ.Views;
 public partial class SimulatorView : UserControl
 {
     private bool _loaded;
+    private bool _isRunning;
+    private const int MaxCustomerLimit = 200_000;
 
     public SimulatorView()
     {
@@ -51,6 +54,7 @@ public partial class SimulatorView : UserControl
 
     private void ResetSim_Click(object sender, RoutedEventArgs e)
     {
+        if (_isRunning) return;
         TbSimServers.Text = "2";
         CbSimTimeUnit.SelectedIndex = 0; // Minutes
         TbSimCustomerLimit.Text = "20000";
@@ -89,14 +93,39 @@ public partial class SimulatorView : UserControl
 
     private async void RunSimulation()
     {
+        if (_isRunning) return;
+        _isRunning = true;
         BtnRunSim.IsEnabled = false;
+        BtnResetSim.IsEnabled = false;
         BtnRunSim.Content = "⏳ Simulating...";
 
         try
         {
             var cfg = BuildConfig();
-            var result = await Task.Run(() => GeneralDESimulator.Run(cfg));
-            DisplaySimulationResult(result);
+            var (result, xs, ys, waitVals, waitLabels) = await Task.Run(() =>
+            {
+                var r = GeneralDESimulator.Run(cfg);
+                int tlCount = r.QueueTimeline.Count;
+                var xArr = new double[tlCount];
+                var yArr = new double[tlCount];
+                for (int i = 0; i < tlCount; i++)
+                {
+                    xArr[i] = r.QueueTimeline[i].Time;
+                    yArr[i] = r.QueueTimeline[i].QLen;
+                }
+
+                int wdCount = r.WaitDistribution.Count;
+                var vArr = new double[wdCount];
+                var lArr = new string[wdCount];
+                for (int i = 0; i < wdCount; i++)
+                {
+                    vArr[i] = r.WaitDistribution[i].Pct;
+                    lArr[i] = $"≤{r.WaitDistribution[i].WaitBin:F1}{r.TimeUnitStr}";
+                }
+
+                return (r, xArr, yArr, vArr, lArr);
+            });
+            DisplaySimulationResult(result, xs, ys, waitVals, waitLabels);
         }
         catch (Exception ex)
         {
@@ -104,15 +133,18 @@ public partial class SimulatorView : UserControl
         }
         finally
         {
+            _isRunning = false;
             BtnRunSim.IsEnabled = true;
+            BtnResetSim.IsEnabled = true;
             BtnRunSim.Content = "▶  Run Discrete Event Simulation";
         }
     }
 
     private DESSimConfig BuildConfig()
     {
-        int servers = int.TryParse(TbSimServers.Text, out int s) ? Math.Max(1, s) : 2;
-        int limit = int.TryParse(TbSimCustomerLimit.Text, out int n) ? Math.Max(1, n) : 20000;
+        int servers = int.TryParse(TbSimServers.Text, out int s) ? Math.Clamp(s, 1, 50) : 2;
+        int limit = int.TryParse(TbSimCustomerLimit.Text, out int n) ? Math.Clamp(n, 1, MaxCustomerLimit) : 20000;
+        if (TbSimCustomerLimit.Text != limit.ToString()) TbSimCustomerLimit.Text = limit.ToString();
         double duration = double.TryParse(TbSimDurationCap.Text, out double d) ? Math.Max(1.0, d) : 10_000_000.0;
         int seed = int.TryParse(TbSimSeed.Text, out int sd) ? sd : 42;
 
@@ -171,7 +203,7 @@ public partial class SimulatorView : UserControl
         return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig);
     }
 
-    private void DisplaySimulationResult(DESSimulationResult res)
+    private void DisplaySimulationResult(DESSimulationResult res, double[] xs, double[] ys, double[] waitVals, string[] waitLabels)
     {
         string u = res.TimeUnitStr;
 
@@ -212,24 +244,46 @@ public partial class SimulatorView : UserControl
         GridHourly.ItemsSource = res.HourlyRows;
 
         // Charts
-        if (res.QueueTimeline.Count > 0)
+        if (xs.Length > 0)
         {
-            double[] xs = [.. res.QueueTimeline.Select(t => t.Time)];
-            double[] ys = [.. res.QueueTimeline.Select(t => (double)t.QLen)];
             ChartTimeline.XAxisLabel = $"Time ({u})";
             ChartTimeline.YAxisLabel = "Queue Length (veh)";
             ChartTimeline.SetSeries([(xs, ys, Color.FromRgb(0xFF, 0xB0, 0x20), "Q(t)")]);
         }
 
-        if (res.WaitDistribution.Count > 0)
+        if (waitVals.Length > 0)
         {
-            double[] vals = [.. res.WaitDistribution.Select(d => d.Pct)];
-            string[] labels = [.. res.WaitDistribution.Select(d => $"≤{d.WaitBin:F1}{u}")];
-            ChartWaitDist.Values = vals;
-            ChartWaitDist.Labels = labels;
             ChartWaitDist.XAxisLabel = $"Wait Time Interval ({u})";
             ChartWaitDist.YAxisLabel = "% of Vehicles";
-            ChartWaitDist.InvalidateVisual();
+            ChartWaitDist.Labels = waitLabels;
+            ChartWaitDist.Values = waitVals;
         }
+    }
+
+    private void NestedGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not DependencyObject grid) return;
+        var innerScroller = FindVisualChild<ScrollViewer>(grid);
+        bool atTop = innerScroller == null || innerScroller.ScrollableHeight <= 0 || innerScroller.VerticalOffset <= 0;
+        bool atBottom = innerScroller == null || innerScroller.ScrollableHeight <= 0 || innerScroller.VerticalOffset >= innerScroller.ScrollableHeight;
+
+        if ((e.Delta > 0 && atTop) || (e.Delta < 0 && atBottom))
+        {
+            e.Handled = true;
+            PageScroller.ScrollToVerticalOffset(PageScroller.VerticalOffset - e.Delta * 0.6);
+        }
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) return match;
+            var nested = FindVisualChild<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
     }
 }

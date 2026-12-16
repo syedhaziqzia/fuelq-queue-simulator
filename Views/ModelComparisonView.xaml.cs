@@ -185,6 +185,13 @@ public partial class ModelComparisonView : UserControl
 
     private void ExportLatex_Click(object sender, RoutedEventArgs e)
     {
+        if (_lastRows == null || _lastRows.Count == 0)
+        {
+            MessageBox.Show("Run the model comparison first before exporting the LaTeX table.",
+                "Export LaTeX Table", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         string latex = GenerateLatex();
         var panel = new StackPanel { Margin = new Thickness(0) };
 
@@ -214,7 +221,18 @@ public partial class ModelComparisonView : UserControl
             Content = "📋  Copy to Clipboard", Style = (Style)FindResource("PrimaryButton"),
             Margin = new Thickness(0, 10, 0, 0)
         };
-        copyBtn.Click += (_, _) => { Clipboard.SetText(latex); copyBtn.Content = "✓  Copied!"; };
+        copyBtn.Click += (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(latex);
+                copyBtn.Content = "✓  Copied!";
+            }
+            catch
+            {
+                copyBtn.Content = "⚠  Clipboard busy — select text & press Ctrl+C";
+            }
+        };
         panel.Children.Add(copyBtn);
 
         (Window.GetWindow(this) as MainWindow)?.ShowModal("Export LaTeX Table", panel);
@@ -262,8 +280,10 @@ public partial class ModelComparisonView : UserControl
         }
 
         // Apply bounds; all values stay in minutes
-        c = Math.Max(1, Math.Min(c, 20));   // clamp servers 1–20
-        k = Math.Max(1, Math.Min(k, 20));   // clamp Erlang phases 1–20
+        int clampedC = Math.Max(1, Math.Min(c, 20));   // clamp servers 1–20
+        int clampedK = Math.Max(1, Math.Min(k, 20));   // clamp Erlang phases 1–20
+        if (clampedC != c) { c = clampedC; TbC.Text = c.ToString(); }
+        if (clampedK != k) { k = clampedK; TbK.Text = k.ToString(); }
         sigma = Math.Max(0, sigma);
 
         if (lambda <= 0 || mu <= 0)

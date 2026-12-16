@@ -198,9 +198,13 @@ public partial class QueuingModelsView : UserControl
         }
         else
         {
-            double arrVal = double.TryParse(TbArrivalVal.Text, out double av) ? av : 3.0;
-            if (arrVal <= 0) arrVal = 1.0;
-            lambda = RbArrivalMean.IsChecked == true ? 1.0 / arrVal : arrVal;
+            bool arrParsed = double.TryParse(TbArrivalVal.Text, out double av);
+            if (!arrParsed || av <= 0)
+            {
+                inputError ??= "Arrival value must be greater than 0.";
+                av = 1.0;
+            }
+            lambda = RbArrivalMean.IsChecked == true ? 1.0 / av : av;
             arrVar = 1.0 / (lambda * lambda);
             if (arrDist == 2)
             {
@@ -223,9 +227,13 @@ public partial class QueuingModelsView : UserControl
         }
         else
         {
-            double svcVal = double.TryParse(TbServiceVal.Text, out double sv) ? sv : 2.0;
-            if (svcVal <= 0) svcVal = 1.0;
-            mu = RbServiceMean.IsChecked == true ? 1.0 / svcVal : svcVal;
+            bool svcParsed = double.TryParse(TbServiceVal.Text, out double sv);
+            if (!svcParsed || sv <= 0)
+            {
+                inputError ??= "Service value must be greater than 0.";
+                sv = 1.0;
+            }
+            mu = RbServiceMean.IsChecked == true ? 1.0 / sv : sv;
             svcVar = 1.0 / (mu * mu);
             if (svcDist == 2)
             {

@@ -69,7 +69,8 @@
                     <!-- Brand -->
                     <StackPanel DockPanel.Dock="Top" Margin="16,18,12,10">
                         <Grid Margin="0,0,0,8">
-                            <StackPanel x:Name="BrandLogoPanel" Orientation="Horizontal">
+                            <StackPanel x:Name="BrandLogoPanel" Orientation="Horizontal" Background="Transparent"
+                                        MouseLeftButtonDown="BrandLogo_MouseLeftButtonDown">
                                 <Border CornerRadius="12" Margin="0,0,12,0" Width="52" Height="52"
                                         BorderBrush="#5C4A26" BorderThickness="1" Background="{StaticResource InputSurface}">
                                     <Border CornerRadius="11">
@@ -184,7 +185,7 @@
                                 </Grid>
                             </Button>
 
-                            <Button x:Name="NavBtn5" Style="{StaticResource NavButton}" Tag="5" Click="NavButton_Click" Margin="0,0,0,3">
+                            <Button x:Name="NavBtn5" Style="{StaticResource NavButton}" Tag="5" Click="NavButton_Click" Margin="0,0,0,3" Visibility="Collapsed">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="28"/>

@@ -70,13 +70,29 @@ public static class Motion
     private static void Reveal(UIElement element, int delayMs)
     {
         var begin = TimeSpan.FromMilliseconds(delayMs);
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(380)) { BeginTime = begin, EasingFunction = EaseOut };
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(380))
+        {
+            BeginTime = begin,
+            EasingFunction = EaseOut,
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) => element.Opacity = 1;
+        element.Opacity = 0;
         element.BeginAnimation(UIElement.OpacityProperty, fade);
 
         var shift = GetOwnTranslate(element);
         if (shift != null)
-            shift.BeginAnimation(TranslateTransform.YProperty,
-                new DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(460)) { BeginTime = begin, EasingFunction = EaseOut });
+        {
+            var slide = new DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(460))
+            {
+                BeginTime = begin,
+                EasingFunction = EaseOut,
+                FillBehavior = FillBehavior.Stop
+            };
+            slide.Completed += (_, _) => shift.Y = 0;
+            shift.Y = 16;
+            shift.BeginAnimation(TranslateTransform.YProperty, slide);
+        }
     }
 
     /// <summary>Returns a TranslateTransform this helper may animate, or null if the element already uses another transform.</summary>
@@ -147,8 +163,14 @@ public static class Motion
     private static void Lift(UIElement element, double y)
     {
         var t = GetOwnTranslate(element);
-        t?.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(y, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut });
+        if (t == null) return;
+        var anim = new DoubleAnimation(y, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = EaseOut,
+            FillBehavior = FillBehavior.Stop
+        };
+        anim.Completed += (_, _) => t.Y = y;
+        t.BeginAnimation(TranslateTransform.YProperty, anim);
     }
 
     // ── AutoExplain ───────────────────────────────────────────────
@@ -285,13 +307,16 @@ public static class Motion
 
     private readonly record struct ParsedNumber(string Prefix, double Value, int Decimals, string Suffix);
 
+    private static readonly Regex NumberRegex = new(
+        $@"^(?<pre>[^\d\-]*)(?<num>-?\d+(?:{Regex.Escape(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator)}(?<dec>\d+))?)(?<suf>[^\d]*)$",
+        RegexOptions.Compiled);
+
     private static bool TryParseNumber(string text, out ParsedNumber result)
     {
         result = default;
         if (string.IsNullOrWhiteSpace(text)) return false;
 
-        string sep = Regex.Escape(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator);
-        var m = Regex.Match(text, $@"^(?<pre>[^\d\-]*)(?<num>-?\d+(?:{sep}(?<dec>\d+))?)(?<suf>[^\d]*)$");
+        var m = NumberRegex.Match(text);
         if (!m.Success) return false;
         if (!double.TryParse(m.Groups["num"].Value, NumberStyles.Float, CultureInfo.CurrentCulture, out double value))
             return false;

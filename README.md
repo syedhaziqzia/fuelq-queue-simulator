@@ -151,7 +151,7 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 * **Forecourt-Specific Modeling:** Event-list DES for Shell Maskan with a 70/30 motorcycle/car fleet mix (a model parameter) and cash vs. card lane segregation, with shortest-queue pump routing.
 * **Observation Data & Goodness-of-Fit:** 320-vehicle **synthetic** baseline dataset (generated, not field data; load a real CSV to test the site), IQR outlier detection on service times, and a Chi-Square (χ²) Goodness-of-Fit test (α = 0.05).
 * **Model Benchmarking & Sensitivity:** Side-by-side analytical vs. simulated validation, Lq vs. ρ sensitivity curves, and one-click LaTeX table exports.
-* **AI Prompts & Engineering Audit:** Complete transparency log of prompt engineering and architectural validation.
+* **AI Prompts & Engineering Audit:** Complete transparency log of prompt engineering and architectural validation *(hidden by default — toggle with `Ctrl + Shift + A` or 5 quick clicks on the FuelQ logo)*.
 
 ---
 

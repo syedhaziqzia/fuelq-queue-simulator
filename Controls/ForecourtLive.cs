@@ -43,6 +43,8 @@ public class ForecourtLive : FrameworkElement
     private double _lastTime;
     private int _served;
     private bool _running, _warmed;
+    private double _dpi = 1.0;
+    private bool _dpiCached;
 
     // Palette ("forecourt at night")
     private static readonly Brush Asphalt   = Frozen(Color.FromRgb(0x14, 0x12, 0x10));
@@ -258,8 +260,13 @@ public class ForecourtLive : FrameworkElement
     private void DrawText(DrawingContext dc, string text, double x, double y, double size, Brush brush,
         bool center = false, bool right = false)
     {
+        if (!_dpiCached)
+        {
+            _dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            _dpiCached = true;
+        }
         var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            Display, size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            Display, size, brush, _dpi);
         if (center) x -= ft.Width / 2;
         else if (right) x -= ft.Width;
         dc.DrawText(ft, new Point(x, y));

@@ -14,8 +14,13 @@ public partial class MainWindow : Window
     private readonly Button[] _navButtons;
     private readonly TextBlock[] _navTexts;
     private readonly UserControl[] _views;
+    private readonly ProjectInfoView _homeView;
     private int _activeIndex = -1;
     private bool _sidebarOpen = true;
+    private bool _auditVisible = false;
+    private int _logoClickCount = 0;
+    private DateTime _lastLogoClick = DateTime.MinValue;
+    private const int AuditIndex = 5;
     /// <summary>Must match the Width attribute on SidebarPanel in MainWindow.xaml.</summary>
     private const double SidebarWidth = 260;
 
@@ -25,9 +30,10 @@ public partial class MainWindow : Window
 
         _navButtons = [NavBtn0, NavBtn1, NavBtn2, NavBtn3, NavBtn4, NavBtn5];
         _navTexts   = [TbNavText0, TbNavText1, TbNavText2, TbNavText3, TbNavText4, TbNavText5];
+        _homeView   = new ProjectInfoView();
         _views =
         [
-            new ProjectInfoView(),
+            _homeView,
             new QueuingModelsView(),
             new SimulatorView(),
             new EmpiricalDataView(),
@@ -38,8 +44,45 @@ public partial class MainWindow : Window
         // Keep the indicator glued to the active item when nav items change height
         NavStack.SizeChanged += (_, _) => MoveIndicator(animate: false);
         KeyDown += (_, e) => { if (e.Key == Key.Escape && ModalOverlay.IsVisible) HideModal(); };
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         NavigateTo(0);
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.A &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            ToggleAuditTab();
+        }
+    }
+
+    private void BrandLogo_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _lastLogoClick).TotalMilliseconds > 1500)
+            _logoClickCount = 0;
+
+        _lastLogoClick = now;
+        _logoClickCount++;
+
+        if (_logoClickCount >= 5)
+        {
+            _logoClickCount = 0;
+            ToggleAuditTab();
+        }
+    }
+
+    private void ToggleAuditTab()
+    {
+        _auditVisible = !_auditVisible;
+        NavBtn5.Visibility = _auditVisible ? Visibility.Visible : Visibility.Collapsed;
+        _homeView.SetAuditVisible(_auditVisible);
+
+        if (!_auditVisible && _activeIndex == AuditIndex)
+            NavigateTo(0);
     }
 
     private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -53,6 +96,7 @@ public partial class MainWindow : Window
     public void NavigateTo(int index)
     {
         if (index < 0 || index >= _views.Length || index == _activeIndex) return;
+        if (index == AuditIndex && !_auditVisible) return;
         _activeIndex = index;
 
         // Update nav button styles

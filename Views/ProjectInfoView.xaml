@@ -119,7 +119,7 @@
 
             <!-- ══ MODULES ══ -->
             <TextBlock Text="THE TOOLS" Style="{StaticResource SectionLabel}"/>
-            <UniformGrid Columns="3" Margin="-6,0,-6,16">
+            <UniformGrid x:Name="ToolsGrid" Columns="2" Margin="-6,0,-6,16">
                 <Button Tag="1" Click="NavCard_Click" Style="{StaticResource CardButton}" Padding="18,16" Margin="6">
                     <Grid>
                         <StackPanel>
@@ -160,7 +160,7 @@
                         <Path Data="{StaticResource IconCurves}" Style="{StaticResource TileIcon}"/>
                     </Grid>
                 </Button>
-                <Button Tag="5" Click="NavCard_Click" Style="{StaticResource CardButton}" Padding="18,16" Margin="6">
+                <Button x:Name="AuditCard" Tag="5" Click="NavCard_Click" Style="{StaticResource CardButton}" Padding="18,16" Margin="6" Visibility="Collapsed">
                     <Grid>
                         <StackPanel>
                             <TextBlock Text="05" Style="{StaticResource TileNumber}"/>
