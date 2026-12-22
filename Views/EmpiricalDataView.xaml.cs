@@ -14,8 +14,43 @@ public partial class EmpiricalDataView : UserControl
     private List<ForecourtObservationRecord> _allRecords = [];
     private List<ForecourtObservationRecord> _records = [];
     private string _sourceLabel = string.Empty;
+    private bool _initialLoaded;
 
-    public EmpiricalDataView() { InitializeComponent(); }
+    public EmpiricalDataView()
+    {
+        InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            if (!_initialLoaded)
+            {
+                _initialLoaded = true;
+                LoadEmbeddedFieldData();
+            }
+        };
+    }
+
+    private void LoadFieldData_Click(object sender, RoutedEventArgs e)
+    {
+        LoadEmbeddedFieldData();
+    }
+
+    private void LoadEmbeddedFieldData()
+    {
+        _allRecords = DatasetIngestionEngine.LoadEmbeddedFieldDataset();
+        _sourceLabel = "Shell_Maskan_Field_Observations.csv";
+        CbTimeWindow.SelectedIndex = 0;
+
+        if (_allRecords.Count > 0)
+        {
+            ApplyTimeWindowFilter($"● {_allRecords.Count} real field observations loaded (Shell_Maskan_Field_Observations.csv)");
+            StatusSession.Text = "Group G field data · Morning / Afternoon / Evening Peak / Night";
+            ExecuteChiSquare();
+        }
+        else
+        {
+            StatusRecords.Text = "No embedded field data found. Load a CSV or generate the synthetic baseline.";
+        }
+    }
 
     private void GenerateBaseline_Click(object sender, RoutedEventArgs e)
     {
@@ -90,8 +125,8 @@ public partial class EmpiricalDataView : UserControl
         {
             1 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 6, 12),
             2 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 12, 17),
-            3 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 17, 21),
-            4 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 21, 6),
+            3 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 17, 20),
+            4 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 20, 6),
             _ => [.. _allRecords]
         };
 

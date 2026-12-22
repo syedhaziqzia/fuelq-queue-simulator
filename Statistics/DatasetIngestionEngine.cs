@@ -16,9 +16,32 @@ namespace FuelQ.Statistics;
 public static class DatasetIngestionEngine
 {
     private static readonly string CsvRelativePath = Path.Combine("Data", "Shell_Maskan_Queue_Data.csv");
+    private const string EmbeddedFieldCsvName = "FuelQ.Shell_Maskan_Field_Observations.csv";
 
     public static string GetCsvPath() =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CsvRelativePath);
+
+    /// <summary>
+    /// Loads the embedded Group G Shell Maskan field dataset (300 real observations across
+    /// Morning, Afternoon, Evening Peak, and Night shifts). Falls back to disk if present.
+    /// </summary>
+    public static List<ForecourtObservationRecord> LoadEmbeddedFieldDataset()
+    {
+        var asm = typeof(DatasetIngestionEngine).Assembly;
+        using var stream = asm.GetManifestResourceStream(EmbeddedFieldCsvName);
+        if (stream != null)
+        {
+            using var reader = new StreamReader(stream);
+            var lines = new List<string>();
+            while (reader.ReadLine() is string line)
+                if (!string.IsNullOrWhiteSpace(line))
+                    lines.Add(line);
+            return ParseCsvLines(lines, out _);
+        }
+
+        string fallback = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shell_Maskan_Field_Observations.csv");
+        return File.Exists(fallback) ? LoadFromCsv(fallback) : [];
+    }
 
     /// <summary>
     /// Generates 320 synthetic but realistic observation rows and saves them to disk.
@@ -130,6 +153,13 @@ public static class DatasetIngestionEngine
             if (!string.IsNullOrWhiteSpace(raw))
                 lines.Add(raw);
         }
+        return ParseCsvLines(lines, out skippedRows);
+    }
+
+    private static List<ForecourtObservationRecord> ParseCsvLines(List<string> lines, out int skippedRows)
+    {
+        skippedRows = 0;
+        var records = new List<ForecourtObservationRecord>();
         if (lines.Count == 0) return records;
 
         var firstCols = SplitCsvLine(lines[0]);

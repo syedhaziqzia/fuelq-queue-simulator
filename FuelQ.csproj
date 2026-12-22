@@ -34,5 +34,6 @@
   <ItemGroup>
     <Resource Include="Assets\AppLogo.jpg" />
     <Resource Include="Assets\AppIcon.ico" />
+    <EmbeddedResource Include="Shell_Maskan_Field_Observations.csv" LogicalName="FuelQ.Shell_Maskan_Field_Observations.csv" />
   </ItemGroup>
 </Project>

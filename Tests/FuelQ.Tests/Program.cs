@@ -499,6 +499,31 @@ t.Section("Review fixes (#2, #3, #4)");
         morning.Count == 2 && night.Count == 1, $"morning={morning.Count}, night={night.Count}");
 }
 
+// ── Embedded Group G Field Dataset ────────────────────────────────
+t.Section("Group G real field dataset (Shell_Maskan_Field_Observations.csv)");
+{
+    var field = DatasetIngestionEngine.LoadEmbeddedFieldDataset();
+    t.True("FIELD", "Embedded field dataset loads all 300 real observations", field.Count == 300, $"count={field.Count}");
+    t.True("FIELD", "All inter-arrival and service durations are non-negative",
+        field.All(r => r.InterArrivalTime >= 0 && r.ServiceDuration >= 0));
+
+    int morn = DatasetIngestionEngine.FilterByTimeWindow(field, 6, 12).Count;
+    int aft  = DatasetIngestionEngine.FilterByTimeWindow(field, 12, 17).Count;
+    int eve  = DatasetIngestionEngine.FilterByTimeWindow(field, 17, 20).Count;
+    int ngt  = DatasetIngestionEngine.FilterByTimeWindow(field, 20, 6).Count;
+    t.True("FIELD", "All 4 recorded shifts sum to 300 (43 + 100 + 107 + 50)",
+        morn == 43 && aft == 100 && eve == 107 && ngt == 50,
+        $"Morning={morn}, Afternoon={aft}, Evening={eve}, Night={ngt}");
+
+    double bikePct = field.Count(r => r.VehicleType == "Bike") / (double)field.Count;
+    t.Near("FIELD", "Observed fleet mix is ≈ 70% motorbikes (69.7%)", bikePct, 0.70, 0.01);
+
+    var chiField = ChiSquareGoodnessOfFit.Run(field);
+    t.True("FIELD", "Chi-Square runs cleanly on real field dataset without NaN",
+        !double.IsNaN(chiField.ChiSquareStat) && !double.IsNaN(chiField.PValue),
+        $"χ²={chiField.ChiSquareStat:F2}, p={chiField.PValue:F3}");
+}
+
 return t.Summary();
 
 // ── Helpers ───────────────────────────────────────────────────────
