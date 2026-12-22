@@ -23,7 +23,7 @@
                         <TextBlock Text="Queueing Theory Models · Mathematical Formulation Prompts"
                                    Style="{StaticResource CardTitle}"/>
                         <Border Background="{StaticResource AccentBlueBrush}" CornerRadius="4" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="6 Model Prompts" FontSize="9.5" Foreground="White" FontWeight="Bold"/>
+                            <TextBlock Text="12 Model Prompts" FontSize="9.5" Foreground="White" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
                     <TextBlock Text="Individual mathematical prompts used to formulate, implement, and verify each analytical and approximation queueing model in FuelQ, derived directly from course syllabus notes, Kendall notation, and Shell Maskan forecourt operational parameters."
@@ -165,7 +165,7 @@
                     </Border>
 
                     <!-- PROMPT 6: G/G/s Allen-Cunneen General -->
-                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,0" Padding="14,12">
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -190,6 +190,168 @@
                             <TextBlock Text="Result: GGsCalculator.cs, generalized Allen-Cunneen multi-server approximation combining dual variability (Ca², Cs²) with baseline Erlang-C." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- PROMPT 7: M/D/1 Deterministic Service -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 7 · M/D/1" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Single-Server Deterministic Service Queue (σ = 0)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Closed-Form" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Implement the M/D/1 deterministic-service queue solver as the zero-variance (σ = 0) special case of M/G/1. Accept arrival rate λ and constant service time D = 1/μ, compute μ = 1/D and ρ = λ·D, and reject unstable inputs (ρ ≥ 1). Apply the exact P-K reduction: Lq = ρ²/[2(1−ρ)], L = Lq + ρ, Wq = Lq/λ, W = Wq + D, and P₀ = 1−ρ, demonstrating that eliminating service variance halves queue length compared to M/M/1.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MD1Calculator.cs, exact constant-service benchmark (Cs = 0) used in both the Queue Calculator and Model Comparison views." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- PROMPT 8: M/Ek/1 Erlang-k Service -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 8 · M/Ek/1" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Single-Server Erlang-k Multi-Phase Service Queue" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Closed-Form" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Implement the M/Ek/1 queue solver to model multi-stage fueling service (k ≥ 1 exponential phases) with arrival rate λ and mean service time E[S] = 1/μ. Enforce stability ρ = λ·E[S] &lt; 1, compute Lq = [(1+k)/(2k)]·[ρ²/(1−ρ)], L = Lq + ρ, Wq = Lq/λ, W = Wq + E[S], P₀ = 1−ρ, and Cs = 1/√k, bridging M/M/1 (k = 1) toward M/D/1 (k → ∞).&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MEk1Calculator.cs, Erlang-k phase calculator wired consistently with mean service time 1/μ across Calculator and Model Comparison." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- PROMPT 9: M/M/1/K Finite Capacity -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 9 · M/M/1/K" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Finite-Capacity Single-Server Queue (Blocking &amp; Balking)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Finite-Capacity" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Implement the single-server finite-capacity M/M/1/K queue calculator (1 ≤ K ≤ 500) to capture forecourt spill-back when arrivals are blocked at capacity K. Handle all three offered-load regimes without overflow: a = λ/μ &lt; 1, a = 1 (uniform P_n = 1/(K+1), L = K/2), and a &gt; 1 (rewritten in r = 1/a). Output P₀, blocking probability P_K, effective arrival rate λ_eff = λ(1−P_K), effective utilization ρ_eff = 1−P₀, L, Lq = L − ρ_eff, W = L/λ_eff, and Wq = Lq/λ_eff.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MM1KCalculator.cs, always-stable finite-buffer solver with exact state probabilities P(n) for n = 0..K and overflow-safe evaluation." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- PROMPT 10: M/M/s/K Multi-Server Finite Capacity -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 10 · M/M/s/K" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Finite-Capacity Multi-Server Forecourt Queue (s ≤ K)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Finite-Capacity" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Extend finite-capacity modeling to s parallel pumps with total capacity K (1 ≤ s ≤ 50, s ≤ K ≤ 500) in M/M/s/K. Evaluate normalized birth-death state weights in log-space to avoid overflow for large offered load a = λ/μ or K, matching P_n ∝ aⁿ/n! (n &lt; s) and (aˢ/s!)·(a/s)ⁿ⁻ˢ (s ≤ n ≤ K). Derive P₀, blocking probability P_K, λ_eff = λ(1−P_K), L = Σ n·P_n, Lq = Σ_{n≥s} (n−s)·P_n, Pw = Σ_{n≥s} P_n, W = L/λ_eff, and Wq = Lq/λ_eff.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MMsKCalculator.cs, log-stabilized multi-server finite-capacity solver verified to match MM1KCalculator identically when s = 1." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- PROMPT 11: M/M/∞ Infinite Server -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 11 · M/M/∞" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Infinite-Server Markovian Queue (Ample-Server Lower Bound)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Closed-Form" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Implement the M/M/∞ infinite-server queue as the theoretical zero-wait lower bound for any positive λ and μ. Compute offered load a = λ/μ, Lq = 0, Wq = 0, expected busy servers L = a, total system time W = 1/μ, P₀ = e⁻ᵃ, Pw = 0, and exact Poisson state probabilities P(n) = e⁻ᵃ·aⁿ/n!.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MMInfCalculator.cs, always-stable ample-server reference model with Poisson state distribution." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- PROMPT 12: M/M/1 Priority (Cobham Non-Preemptive) -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,0" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="Model 12 · M/M/1 Priority" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Non-Preemptive Multi-Class Priority Queue (Cobham Formula)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Exact Non-Preemptive" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Implement Cobham's head-of-line non-preemptive M/M/1 priority queue supporting per-class arrival rates λ_k and service rates μ_k (or common μ with class shares summing to 1). Verify total utilization ρ = Σ ρ_k &lt; 1, compute mean residual service time W₀ = Σ(λⱼ/μⱼ²), cumulative loads σ_k = Σ_{j≤k} ρ_j, and per-class wait Wq_k = W₀ / [(1−σ_{k−1})(1−σ_k)], W_k = Wq_k + 1/μ_k, Lq_k, and L_k. Verify Kleinrock's conservation law so the arrival-weighted overall Wq matches standard FCFS M/M/1 when all classes share μ.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: MM1PriorityCalculator.cs, per-class Cobham solver with Kleinrock conservation verification and direct comparison with the Priority DES engine." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
 
@@ -203,7 +365,7 @@
                         <TextBlock Text="Platform Architecture &amp; Simulation Engine · Core System Prompts"
                                    Style="{StaticResource CardTitle}"/>
                         <Border Background="{StaticResource AccentBlueBrush}" CornerRadius="4" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="6 System Prompts" FontSize="9.5" Foreground="White" FontWeight="Bold"/>
+                            <TextBlock Text="8 System Prompts" FontSize="9.5" Foreground="White" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
                     <TextBlock Text="Core engineering prompts used to construct the desktop WPF interface, discrete event simulation engine, stochastic sampling algorithms, empirical data auditing, and academic export tools."
@@ -229,7 +391,7 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Let's build a clean, modern WPF desktop app for our FuelQ simulator using .NET 10. I want a dark theme with a deep navy background, sleek card panels, and clean blue/cyan accents with zero third-party UI packages. Set up a main window with a left sidebar containing our logo, project title, and navigation buttons for: Home &amp; Team, Queue Calculator, DES Simulator, Empirical Data, Model Comparison, and AI Prompts. Use a ContentControl in the main area to switch views smoothly.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Let's build a clean, modern WPF desktop app for our FuelQ simulator using .NET 10. I want a dark theme with sleek card panels and zero third-party UI packages. Set up a main window with a left sidebar containing our logo, project title, and navigation buttons for: Home &amp; Team, Queue Calculator, DES Simulator, Empirical Data, Model Comparison, and a hidden AI Prompts &amp; Audit tab (collapsed by default, toggled with Ctrl+Shift+A or 5 quick logo clicks). Use a ContentControl in the main area to switch views smoothly.&quot;"/>
                                 </TextBlock>
                             </Border>
                             <TextBlock Text="Result: MainWindow shell, dark theme color palette in App.xaml, and modular view navigation." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
@@ -256,7 +418,7 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Build the interactive Queue Calculator view in WPF. Integrate tabs for all 6 Kendall models (M/M/1, M/M/s, M/G/1, M/G/s, G/G/1, G/G/s). Synchronize arrival rate λ and mean time 1/λ, as well as service rate μ and mean time 1/μ bidirectionally. Add a live stability badge showing ρ and a red warning when ρ ≥ 1.0. Display dynamic KPI cards for Lq, Wq, L, W, P₀, and Pw, and bind state probabilities P(n) for n = 0 to 10 into a styled DataGrid with visual progress bars.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Build the interactive Queue Calculator view in WPF integrating all 12 Kendall models (M/M/1, M/M/s, M/D/1, M/Ek/1, M/G/1, M/G/s, G/G/1, G/G/s, M/M/1/K, M/M/s/K, M/M/∞, and Non-Preemptive Cobham Priority M/M/1). Synchronize arrival rate λ and mean time 1/λ, plus service rate μ and mean time 1/μ bidirectionally. Add a live stability badge showing ρ (warning when ρ ≥ 1.0), KPI cards for Lq, Wq, L, W, P₀, Pw, blocking probability P_K, effective arrival rate λ_eff, per-class priority metrics, and state probabilities P(n) where exact.&quot;"/>
                                 </TextBlock>
                             </Border>
                             <TextBlock Text="Result: QueuingModelsView.xaml and code-behind, bidirectional unit conversions, stability badges, and styled state probability DataGrid." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
@@ -283,10 +445,10 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Create the DES Simulator module. We need an event-driven simulation engine with a priority queue for vehicle arrivals, pump assignment, and departures. Let users configure number of pumps, vehicle limit, and probability distributions (Exponential, Normal, Uniform, Gamma). Show real-time KPI cards (Wq, W, Lq, L, utilization) and draw two custom vector charts: a queue timeline Q(t) and a waiting time histogram using native WPF DrawingContext.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Create the DES Simulator module supporting FCFS (exact Lindley-recursion inverse-transform simulation table), Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 configurable classes sampled via R_prio with Per-Priority KPI Summary and preemption tracking). Add optional finite system capacity K with a Balked/Blocked KPI, plus 5 distributions (Exponential, Normal, Uniform, Gamma/Erlang-k, and Deterministic). Display KPI cards, theoretical verification rows (including Cobham Wq(P1), M/D/1, P_K, and λ_eff), and custom DrawingContext vector charts for Q(t) and waiting times.&quot;"/>
                                 </TextBlock>
                             </Border>
-                            <TextBlock Text="Result: GeneralDESimulator.cs (simulation table), ForecourtSimulator.cs (event-list DES), distribution samplers, and custom SimpleWpfChart vector graphics." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                            <TextBlock Text="Result: GeneralDESimulator.cs (FCFS + Priority + Capacity K), ForecourtSimulator.cs (event-list DES), 5 distribution samplers, and SimpleWpfChart vector graphics." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
 
@@ -337,15 +499,15 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Add the Empirical Data module for our Shell Maskan observation data (320 vehicle records). Implement Tukey's IQR method to detect and flag outlier service times. Then, add a Pearson Chi-Square Goodness-of-Fit test at α = 0.05 with 10 bins to prove whether our observed arrival intervals statistically fit an Exponential distribution. Also calibrate the forecourt mix to 70% bikes and 30% cars with cash vs card payment delays.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Add the Empirical Data module supporting both our 320-record synthetic baseline and a flexible field CSV loader (full 14-column CSVs or minimal 1/2/3-column CSVs with header aliases, headerless numeric detection, and timestamp-derived IAT). Apply Tukey's IQR method to flag outlier service times. Expand Pearson Chi-Square Goodness-of-Fit testing (α = 0.05) to cover both Inter-Arrival Time and Service Time against Exponential, Normal, Uniform, and Gamma distributions.&quot;"/>
                                 </TextBlock>
                             </Border>
-                            <TextBlock Text="Result: EmpiricalDataView, ChiSquareGoodnessOfFit.cs, IQR outlier detector, and a 320-row synthetic baseline generator (no field CSV is included in the project)." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                            <TextBlock Text="Result: EmpiricalDataView, DatasetIngestionEngine.cs (flexible CSV loader + 320-row synthetic baseline), ChiSquareGoodnessOfFit.cs (IAT &amp; Service Time across 4 distributions), and OutlierDetector.cs." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
 
                     <!-- SYSTEM PROMPT 6: Comparison View & LaTeX Export -->
-                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,0" Padding="14,12">
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -364,10 +526,64 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Create a Model Comparison view that compares analytical models (M/M/1, M/D/1, M/G/1, M/M/c) against DES simulation results side-by-side with percentage differences. Add a sensitivity curve chart showing how queue length (Lq) changes as utilization (ρ) increases towards 1.0, and include a button to copy the table as clean LaTeX code for our project report.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Create a Model Comparison view that compares analytical models (M/M/1, M/D/1, M/G/1, M/Ek/1, M/M/c) against DES simulation results side-by-side with percentage differences. Add a sensitivity curve chart showing how queue length (Lq) changes as utilization (ρ) increases towards 1.0, and include a button to copy the table as clean LaTeX code for our project report.&quot;"/>
                                 </TextBlock>
                             </Border>
                             <TextBlock Text="Result: ModelComparisonView, Lq vs ρ sensitivity curve generator, and one-click LaTeX exporter." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- SYSTEM PROMPT 7: Verification Suite -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,14" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="System 7 · Verification" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="Zero-Dependency Automated Verification Suite (101 Checks)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Automated QA" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Build a zero-dependency verification test suite in Tests/FuelQ.Tests targeting net10.0. Verify all 12 analytical models (including M/M/1/K, M/M/s/K, M/M/∞, and Cobham M/M/1 Priority with Kleinrock conservation), FCFS/Non-Preemptive/Preemptive-Resume DES work conservation, M/D/1 and capacity K blocking against theory, Q(t) timeline monotonicity, Little's Law, inverse-transform samplers, flexible CSV ingestion, IAT and Service Time χ² tests, and exact numeric alignment with this Audit page.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: Tests/FuelQ.Tests/Program.cs and TestRunner.cs — 101 automated PASS/FAIL checks with zero external packages." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- SYSTEM PROMPT 8: CI & Standalone EXE Packaging -->
+                    <Border Background="{StaticResource InputSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,0" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                    <TextBlock Text="System 8 · Packaging &amp; CI" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="GitHub Actions Workflow &amp; Self-Contained Single-File EXE" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Text="Release Automation" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Add a GitHub Actions workflow that publishes FuelQ as a self-contained single-file Windows x64 executable (FuelQ.exe) so reviewers and presenters can launch the application on Windows 10/11 without installing the .NET SDK or an IDE.&quot;"/>
+                                </TextBlock>
+                            </Border>
+                            <TextBlock Text="Result: .github/workflows/build-exe.yml producing the standalone FuelQ-win-x64 release artifact." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -511,23 +727,29 @@
                     </StackPanel>
                     <UniformGrid Columns="3">
                         <StackPanel Margin="0,0,8,0">
-                            <TextBlock Text="☑ Pearson χ² Goodness of Fit"
+                            <TextBlock Text="☑ Pearson χ² Goodness of Fit (IAT &amp; Svc)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                             <TextBlock Text="☑ IQR Outliers (service times)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                             <TextBlock Text="☑ Little's Law checked (time-avg L vs λ·W)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
+                            <TextBlock Text="☑ Flexible CSV Loader (1–14 columns)"
+                                       FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                         </StackPanel>
                         <StackPanel Margin="4,0,4,0">
-                            <TextBlock Text="☑ Erlang-C Multi-Server"
+                            <TextBlock Text="☑ Erlang-C Multi-Server (M/M/s)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
-                            <TextBlock Text="☑ Pollaczek-Khinchine (M/G/1)"
+                            <TextBlock Text="☑ Pollaczek-Khinchine (M/G/1, M/D/1, M/Ek/1)"
+                                       FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
+                            <TextBlock Text="☑ Finite Capacity (M/M/1/K, M/M/s/K)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                             <TextBlock Text="☑ Inverse-Transform Sampling"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                         </StackPanel>
                         <StackPanel Margin="8,0,0,0">
                             <TextBlock Text="☑ Event-List DES (Forecourt)"
+                                       FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
+                            <TextBlock Text="☑ Priority Queues (Cobham &amp; Preemptive)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
                             <TextBlock Text="☑ 70/30 Fleet Mix (parameter)"
                                        FontSize="11.5" Foreground="{StaticResource StatusGreenText}"/>
