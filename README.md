@@ -35,11 +35,11 @@
 > [!NOTE]
 > **Windows Only:** The FuelQ desktop application is built with **WPF (`net10.0-windows`)** and runs **only on Windows** (Windows 10 / 11). *(The CLI test suite in `Tests/FuelQ.Tests` targets `net10.0` and works cross-platform.)*
 
+### Option A: Run from Source (VS Code / Terminal)
+
 If you have downloaded or cloned this project from GitHub and are using **VS Code** (or Windows PowerShell), follow these simple steps to get the app running:
 
----
-
-### Step 1: Install C# & .NET (If you don't have C# installed)
+#### Step 1: Install C# & .NET (If you don't have C# installed)
 
 To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 
@@ -57,17 +57,13 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
    ```
    If it displays a version number (e.g., `10.x.x`), C# and .NET are ready!
 
----
-
-### Step 2: Set Up VS Code
+#### Step 2: Set Up VS Code
 
 1. Open **Visual Studio Code**.
 2. Press `Ctrl + Shift + X` (or click the Extensions icon on the left).
 3. Search for **C#** (by Microsoft) and click **Install**.
 
----
-
-### Step 3: Clone, Open, and Run FuelQ
+#### Step 3: Clone, Open, and Run FuelQ
 
 1. **Clone (or Download) the Repository:**
    Open PowerShell or your terminal and run:
@@ -93,11 +89,13 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 
 > **📦 Dependencies Note:** **Zero external packages or installations needed.** Everything in FuelQ (including custom charts, statistical distributions, and the simulation engine) is written in native C# / WPF.
 
+---
+
 ### Option B: Standalone Windows `.exe` (No .NET / IDE Required)
 
 If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET or an IDE:
-* **From GitHub Actions:** Open the **Actions** tab → **Build Windows Single-File EXE** → download the **`FuelQ-win-x64`** artifact and run `FuelQ.exe`.
-* **Build Locally:**
+* **From GitHub Actions:** Open the **Actions** tab → **Build Windows Single-File EXE** → download the **`FuelQ-win-x64`** artifact, extract it, and double-click `FuelQ.exe`.
+* **Build Locally (from the project folder):**
   ```powershell
   dotnet publish FuelQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
   ```
@@ -218,7 +216,7 @@ fuelq-queue-simulator/
 ├── Distributions/                 # Exponential, Normal (Marsaglia polar / inverse CDF),
 │                                  # Uniform, Gamma, Erlang, Poisson samplers
 ├── Models/                        # Analytical queue calculators & QueueMetrics record
-├── Simulation/                    # GeneralDESimulator (simulation table) & ForecourtSimulator (event-list DES)
+├── Simulation/                    # GeneralDESimulator (FCFS + Priority / Capacity K DES) & ForecourtSimulator
 ├── Statistics/                    # Dataset generator/loader, IQR outliers, Chi-Square test
 ├── Tests/FuelQ.Tests/             # Zero-dependency verification suite (see Testing)
 ├── Views/                         # UI Views (XAML & code-behind)
