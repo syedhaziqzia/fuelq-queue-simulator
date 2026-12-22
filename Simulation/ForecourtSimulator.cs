@@ -7,8 +7,9 @@ namespace FuelQ.Simulation;
 
 /// <summary>Result returned by ForecourtSimulator.Run()</summary>
 /// <remarks>
-/// Averages cover vehicles whose service finished within the run; vehicles still
-/// waiting or fueling at the end are excluded, so waits are slightly understated.
+/// AverageWaitingTime includes both completed vehicles and vehicles still waiting in
+/// the queue at the end of the run (counted up to SimDurationSeconds).
+/// AverageSystemTime and VehiclesProcessed cover completed vehicles.
 /// </remarks>
 public record SimulationResult(
     List<SimulationLogRecord>          Logs,
@@ -119,24 +120,19 @@ public static class ForecourtSimulator
                        (pumpQueues[p].Count == pumpQueues[bestPump].Count && pumpFreeAt[p] < pumpFreeAt[bestPump]))
                         bestPump = p;
 
-                queueNow++;
-                totalQueue += queueNow;
-
                 logs.Add(MakeLog(clock, "Arrival", vehicle, -1, queueNow, branch, ""));
-                qTimeline.Add((clock, queueNow));
                 vehicles.Add(vehicle);
                 vehiclesById[vehicle.Id] = vehicle;
 
                 if (pumpFreeAt[bestPump] <= clock)
                 {
-                    // Pump is free — serve immediately
+                    // Pump is free — serve immediately without entering the queue
                     double finish = clock + svcDuration;
                     pumpFreeAt[bestPump]  = finish;
                     pumpBusySec[bestPump]+= BusyWithinRun(clock, finish, cfg.SimDurationSeconds);
                     vehicle.AssignedPump  = bestPump + 1;
                     vehicle.ServiceStart  = clock;
                     vehicle.ServiceEnd    = finish;
-                    queueNow--;
                     logs.Add(MakeLog(clock, "ServiceStart", vehicle, bestPump + 1, queueNow, branch, "Pump free"));
                     qTimeline.Add((clock, queueNow));
                     events.Add(new SimEvent(finish, EventKind.ServiceEnd, vehicle.Id, bestPump));
@@ -148,6 +144,9 @@ public static class ForecourtSimulator
                     int ahead = pumpQueues[bestPump].Count;
                     double estWait = pumpFreeAt[bestPump] - clock + pumpQueues[bestPump].Sum(v => v.ServiceDuration);
                     pumpQueues[bestPump].Enqueue(vehicle);
+                    queueNow++;
+                    totalQueue += queueNow;
+                    qTimeline.Add((clock, queueNow));
                     logs.Add(MakeLog(clock, "Queued", vehicle, bestPump + 1, queueNow, branch,
                         $"Wait ≈ {estWait:F0}s ({ahead} ahead)"));
                 }
@@ -187,13 +186,23 @@ public static class ForecourtSimulator
         }
 
         // Compute summary statistics
+        double simDuration = Math.Min(clock, cfg.SimDurationSeconds);
         var served = vehicles.Where(v => v.ServiceEnd > 0).ToList();
-        double avgWq = served.Count > 0 ? served.Average(v => v.WaitingTime) : 0;
-        double avgW  = served.Count > 0 ? served.Average(v => v.SystemTime)  : 0;
+        double totalWait = served.Sum(v => v.WaitingTime);
+        int waitCount = served.Count;
+        foreach (var q in pumpQueues)
+        {
+            foreach (var waitingVeh in q)
+            {
+                totalWait += Math.Max(0.0, simDuration - waitingVeh.ArrivalTime);
+                waitCount++;
+            }
+        }
+        double avgWq = waitCount > 0 ? totalWait / waitCount : 0;
+        double avgW  = served.Count > 0 ? served.Average(v => v.SystemTime) : 0;
         int maxQ     = qTimeline.Count > 0 ? qTimeline.Max(t => t.QLen) : 0;
 
         double[] utilization = new double[cfg.NumServers];
-        double simDuration = Math.Min(clock, cfg.SimDurationSeconds);
         for (int p = 0; p < cfg.NumServers; p++)
             utilization[p] = simDuration > 0 ? Math.Min(1.0, pumpBusySec[p] / simDuration) : 0;
 

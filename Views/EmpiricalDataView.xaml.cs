@@ -11,7 +11,9 @@ namespace FuelQ.Views;
 
 public partial class EmpiricalDataView : UserControl
 {
+    private List<ForecourtObservationRecord> _allRecords = [];
     private List<ForecourtObservationRecord> _records = [];
+    private string _sourceLabel = string.Empty;
 
     public EmpiricalDataView() { InitializeComponent(); }
 
@@ -19,19 +21,18 @@ public partial class EmpiricalDataView : UserControl
     {
         try
         {
-            _records = DatasetIngestionEngine.GenerateAndSave();
-            StatusRecords.Text = $"● {_records.Count} synthetic records generated & saved";
+            _allRecords = DatasetIngestionEngine.GenerateAndSave();
+            _sourceLabel = "synthetic baseline";
         }
         catch (Exception ex)
         {
-            _records = DatasetIngestionEngine.Generate();
-            StatusRecords.Text = $"● {_records.Count} synthetic records generated (could not write CSV: {ex.Message})";
+            _allRecords = DatasetIngestionEngine.Generate();
+            _sourceLabel = $"synthetic baseline (could not write CSV: {ex.Message})";
         }
 
-        RefreshGrid();
-        StatusSession.Text        = "Synthetic baseline (seed 2026), not field data";
-        StatusOutliers.Visibility = Visibility.Collapsed;
-        UpdateHistograms();
+        CbTimeWindow.SelectedIndex = 0;
+        ApplyTimeWindowFilter($"● {_allRecords.Count} synthetic records generated & saved");
+        StatusSession.Text = "Synthetic baseline (seed 2026), not field data";
     }
 
     private void BrowseCsv_Click(object sender, RoutedEventArgs e)
@@ -43,9 +44,10 @@ public partial class EmpiricalDataView : UserControl
         };
         if (dlg.ShowDialog() != true) return;
 
+        int skippedRows = 0;
         try
         {
-            _records = DatasetIngestionEngine.LoadFromCsv(dlg.FileName);
+            _allRecords = DatasetIngestionEngine.LoadFromCsv(dlg.FileName, out skippedRows);
         }
         catch (Exception ex)
         {
@@ -54,12 +56,58 @@ public partial class EmpiricalDataView : UserControl
             return;
         }
 
-        RefreshGrid();
         string fileName = System.IO.Path.GetFileName(dlg.FileName);
-        StatusRecords.Text = _records.Count > 0
-            ? $"● {_records.Count} records loaded from {fileName}"
-            : $"⚠ 0 valid records found in {fileName} (need numeric IAT / ServiceDuration or ArrivalTime columns)";
-        StatusSession.Text        = _records.Count > 0 ? "Loaded from CSV" : "No valid rows loaded";
+        _sourceLabel = fileName;
+        CbTimeWindow.SelectedIndex = 0;
+
+        string statusMsg;
+        if (_allRecords.Count > 0)
+        {
+            statusMsg = skippedRows > 0
+                ? $"● {_allRecords.Count} records loaded from {fileName} (⚠ {skippedRows} malformed row(s) skipped)"
+                : $"● {_allRecords.Count} records loaded from {fileName}";
+        }
+        else
+        {
+            statusMsg = $"⚠ 0 valid records found in {fileName} (need numeric IAT / ServiceDuration or ArrivalTime columns)";
+        }
+
+        ApplyTimeWindowFilter(statusMsg);
+        StatusSession.Text = _allRecords.Count > 0 ? "Loaded from CSV" : "No valid rows loaded";
+    }
+
+    private void TimeWindow_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _allRecords.Count == 0) return;
+        ApplyTimeWindowFilter(null);
+        if (_records.Count >= 10) ExecuteChiSquare();
+    }
+
+    private void ApplyTimeWindowFilter(string? overrideStatus)
+    {
+        int idx = CbTimeWindow?.SelectedIndex ?? 0;
+        _records = idx switch
+        {
+            1 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 6, 12),
+            2 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 12, 17),
+            3 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 17, 21),
+            4 => DatasetIngestionEngine.FilterByTimeWindow(_allRecords, 21, 6),
+            _ => [.. _allRecords]
+        };
+
+        if (overrideStatus != null)
+        {
+            StatusRecords.Text = overrideStatus;
+        }
+        else
+        {
+            string winName = (CbTimeWindow?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All Times";
+            StatusRecords.Text = idx == 0
+                ? $"● {_records.Count} records ({_sourceLabel})"
+                : $"● {_records.Count} of {_allRecords.Count} records in {winName}";
+        }
+
+        RefreshGrid();
         StatusOutliers.Visibility = Visibility.Collapsed;
         UpdateHistograms();
     }

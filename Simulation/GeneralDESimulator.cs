@@ -147,8 +147,8 @@ public static class GeneralDESimulator
 
         double throughput = totalSimTime > 0 ? totalServed / totalSimTime : 0;
 
-        // Hourly breakdown
-        var hourlyRows = GenerateHourlySummary(customerRows, numServers, timeUnitStr);
+        // Hourly breakdown (time-weighted Lq per period from Q(t))
+        var hourlyRows = GenerateHourlySummary(customerRows, timeline, numServers, totalSimTime, timeUnitStr);
 
         // Theoretical Comparison
         var compRows = GenerateTheoreticalComparison(
@@ -503,7 +503,7 @@ public static class GeneralDESimulator
         double throughput = totalSimTime > 0 ? totalServed / totalSimTime : 0;
 
         var priorityKpis = isPriority ? BuildPriorityKpis(customerRows, prioClasses) : null;
-        var hourlyRows = GenerateHourlySummary(customerRows, numServers, timeUnitStr);
+        var hourlyRows = GenerateHourlySummary(customerRows, timeline, numServers, totalSimTime, timeUnitStr);
         var compRows = GenerateTheoreticalComparison(
             cfg, avgIat, avgSvc, avgWq, avgW, simLq, simL, avgUtil, throughput,
             totalServed, balkedCount, priorityKpis, timeUnitStr);
@@ -700,11 +700,11 @@ public static class GeneralDESimulator
     }
 
     private static List<HourlySummaryRow> GenerateHourlySummary(
-        List<CustomerEventRow> rows, int servers, string unit)
+        List<CustomerEventRow> rows, List<(double Time, int QLen)> timeline, int servers, double totalSimTime, string unit)
     {
         if (rows.Count == 0) return [];
 
-        double maxTime = rows.Max(r => r.TimeServiceEnds);
+        double maxTime = Math.Max(totalSimTime, rows.Max(r => r.TimeServiceEnds));
         double interval = unit == "hr" ? 1.0 : unit == "sec" ? 3600.0 : 60.0;
         int totalPeriods = Math.Max(1, (int)Math.Ceiling(maxTime / interval));
 
@@ -712,7 +712,7 @@ public static class GeneralDESimulator
         var arrCount  = new int[totalPeriods];
         var depCount  = new int[totalPeriods];
         var waitSum   = new double[totalPeriods];
-        var qSum      = new double[totalPeriods];
+        var qArea     = new double[totalPeriods];
         var peakQ     = new double[totalPeriods];
         var busySum   = new double[totalPeriods];
 
@@ -722,10 +722,6 @@ public static class GeneralDESimulator
             int depBin = Math.Min((int)(r.TimeServiceEnds / interval), totalPeriods - 1);
 
             arrCount[arrBin]++;
-            qSum[arrBin] += r.QueueLengthOnArrival;
-            if (r.QueueLengthOnArrival > peakQ[arrBin])
-                peakQ[arrBin] = r.QueueLengthOnArrival;
-
             depCount[depBin]++;
             waitSum[depBin] += r.WaitingTime;
 
@@ -739,14 +735,38 @@ public static class GeneralDESimulator
             }
         }
 
+        // Integrate Q(t) step function per period for true time-weighted AvgQueueLength and exact PeakQueueLength
+        for (int i = 0; i < timeline.Count; i++)
+        {
+            double segStart = timeline[i].Time;
+            double segEnd = i + 1 < timeline.Count ? timeline[i + 1].Time : maxTime;
+            int qVal = timeline[i].QLen;
+            if (segEnd <= segStart) continue;
+
+            int pStart = Math.Clamp((int)(segStart / interval), 0, totalPeriods - 1);
+            int pEnd   = Math.Clamp((int)((segEnd - 1e-12) / interval), 0, totalPeriods - 1);
+            for (int p = pStart; p <= pEnd; p++)
+            {
+                double tStart = p * interval;
+                double tEnd   = (p + 1) * interval;
+                double dt = Math.Max(0.0, Math.Min(segEnd, tEnd) - Math.Max(segStart, tStart));
+                if (dt > 0)
+                {
+                    qArea[p] += qVal * dt;
+                    if (qVal > peakQ[p]) peakQ[p] = qVal;
+                }
+            }
+        }
+
         var list = new List<HourlySummaryRow>(totalPeriods);
         for (int h = 0; h < totalPeriods; h++)
         {
             double tStart = h * interval;
             double tEnd   = (h + 1) * interval;
+            double periodDur = Math.Max(1e-9, Math.Min(tEnd, maxTime) - tStart);
             double avgW   = depCount[h] > 0 ? waitSum[h] / depCount[h] : 0;
-            double avgQ   = arrCount[h] > 0 ? qSum[h]  / arrCount[h]  : 0;
-            double util   = Math.Min(1.0, busySum[h] / (servers * interval));
+            double avgQ   = qArea[h] / periodDur;
+            double util   = Math.Min(1.0, busySum[h] / (servers * periodDur));
 
             list.Add(new HourlySummaryRow
             {

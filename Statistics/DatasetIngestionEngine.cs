@@ -104,8 +104,15 @@ public static class DatasetIngestionEngine
     /// headerless 1/2/3-column numeric fallbacks). Returns empty list on error.
     /// </summary>
     /// <param name="path">Absolute path to the CSV file. Must exist and be a .csv file.</param>
-    public static List<ForecourtObservationRecord> LoadFromCsv(string path)
+    public static List<ForecourtObservationRecord> LoadFromCsv(string path) =>
+        LoadFromCsv(path, out _);
+
+    /// <summary>
+    /// Overload that also reports how many malformed/unparseable data rows were skipped.
+    /// </summary>
+    public static List<ForecourtObservationRecord> LoadFromCsv(string path, out int skippedRows)
     {
+        skippedRows = 0;
         var records = new List<ForecourtObservationRecord>();
 
         if (string.IsNullOrWhiteSpace(path))
@@ -195,6 +202,7 @@ public static class DatasetIngestionEngine
             // Skip completely malformed/non-numeric rows (need at least one core timing metric)
             if (!hasIat && !hasSvc)
             {
+                skippedRows++;
                 System.Diagnostics.Debug.WriteLine($"[DatasetIngestionEngine] Skipping malformed row {idx + 1}.");
                 continue;
             }
@@ -417,6 +425,27 @@ public static class DatasetIngestionEngine
                 r.ReceiptIssued, r.ServiceEndTime,
                 r.TotalSystemTime.ToString(CultureInfo.InvariantCulture),
                 r.IsOutlier));
+    }
+
+    /// <summary>
+    /// Filters observation records to a time-of-day window [startHour, endHour) in 24-hour clock
+    /// so non-stationary multi-shift CSVs can be analyzed one stationary period at a time.
+    /// Supports overnight wraparound (e.g. 21 to 6).
+    /// </summary>
+    public static List<ForecourtObservationRecord> FilterByTimeWindow(
+        IList<ForecourtObservationRecord> records, int startHour, int endHour)
+    {
+        var filtered = new List<ForecourtObservationRecord>(records.Count);
+        foreach (var r in records)
+        {
+            if (!TryParseTimeToSeconds(r.ArrivalTime, out double sec)) continue;
+            int hour = ((int)Math.Floor(sec / 3600.0) % 24 + 24) % 24;
+            bool inWindow = startHour < endHour
+                ? hour >= startHour && hour < endHour
+                : hour >= startHour || hour < endHour;
+            if (inWindow) filtered.Add(r);
+        }
+        return filtered;
     }
 
     private static string SecToHHMMSS(double totalSeconds)

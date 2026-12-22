@@ -36,7 +36,18 @@
                             Click="DetectOutliers_Click" Margin="0,0,8,6"/>
                     <Button Style="{StaticResource PrimaryButton}"
                             Content="3 · Run χ² test"
-                            Click="RunChiSquare_Click" Margin="0,0,0,6"/>
+                            Click="RunChiSquare_Click" Margin="0,0,12,6"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                        <TextBlock Text="SHIFT / WINDOW:" FontSize="10.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="CbTimeWindow" Width="175" FontSize="12" Padding="8,5,4,5" SelectionChanged="TimeWindow_Changed">
+                            <ComboBoxItem Content="All Times (Full Data)" IsSelected="True"/>
+                            <ComboBoxItem Content="Morning (06:00–12:00)"/>
+                            <ComboBoxItem Content="Afternoon (12:00–17:00)"/>
+                            <ComboBoxItem Content="Evening Peak (17:00–21:00)"/>
+                            <ComboBoxItem Content="Night (21:00–06:00)"/>
+                        </ComboBox>
+                    </StackPanel>
                 </WrapPanel>
             </StackPanel>
         </Border>

@@ -427,6 +427,78 @@ t.Section("Service-time & multi-distribution Chi-Square");
         $"χ² = {svcGam.ChiSquareStat:F2}, crit = {svcGam.CriticalValue:F2}, p = {svcGam.PValue:F3}");
 }
 
+// ── Review fixes (#2 skipped-row count, #3 period time-avg Lq, #4 forecourt MaxQ) ──
+t.Section("Review fixes (#2, #3, #4)");
+{
+    // #2: Skipped malformed CSV rows are counted and reported
+    string tmpCsv = Path.Combine(Path.GetTempPath(), $"fuelq_skip_test_{Guid.NewGuid():N}.csv");
+    try
+    {
+        File.WriteAllText(tmpCsv, "IAT,ServiceTime\n10.5,30.0\nbad_row,not_a_number\n12.0,45.0\n");
+        var loaded = DatasetIngestionEngine.LoadFromCsv(tmpCsv, out int skipped);
+        t.True("FIX2", "Malformed CSV row is counted in skippedRows", loaded.Count == 2 && skipped == 1,
+            $"loaded={loaded.Count}, skipped={skipped}");
+    }
+    finally
+    {
+        if (File.Exists(tmpCsv)) File.Delete(tmpCsv);
+    }
+
+    // #3: Period table AvgQueueLength is time-weighted Lq (for Deterministic D/D/1 where arrival=2, service=1, Lq=0 always)
+    var dd1 = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 100, 1e6, 1,
+        new DistConfig(DistType.Deterministic, 2.0),
+        new DistConfig(DistType.Deterministic, 1.0)));
+    t.True("FIX3", "Period table AvgQueueLength uses time-weighted Q(t) (D/D/1 with ρ=0.5 → 0)",
+        dd1.HourlyRows.All(h => h.AvgQueueLength == 0.0 && h.PeakQueueLength == 0));
+
+    // Also verify time-weighted period average matches overall AvgQueueLength closely on an M/M/1 run
+    var mm1Run = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 2_000, 1e6, 7,
+        new DistConfig(DistType.Exponential, 1.25),
+        new DistConfig(DistType.Exponential, 1.0)));
+    double periodWeightedLq = mm1Run.HourlyRows.Take(mm1Run.HourlyRows.Count - 1).Average(h => h.AvgQueueLength);
+    t.Near("FIX3", "Mean of full-period time-weighted Lq matches overall AvgQueueLength (within 5%)",
+        periodWeightedLq, mm1Run.AvgQueueLength, 0.05 * mm1Run.AvgQueueLength + 0.05);
+
+    // #4: Forecourt MaxQueueLength is 0 when no vehicle ever waits (very low arrival rate, 10 pumps)
+    var lightForecourt = ForecourtSimulator.Run(ForecourtConfig.Default with
+    {
+        ArrivalRate = 1.0 / 600.0, // 1 vehicle every 10 minutes
+        NumServers = 10,
+        SimDurationSeconds = 3600,
+        RandomSeed = 42
+    });
+    t.True("FIX4", "Forecourt MaxQueueLength is 0 when no vehicle waits (no arrival-spike artifact)",
+        lightForecourt.AverageWaitingTime == 0.0 && lightForecourt.MaxQueueLength == 0,
+        $"avgWq={lightForecourt.AverageWaitingTime:F2}, maxQ={lightForecourt.MaxQueueLength}");
+
+    // #1: Saturated forecourt counts wait of vehicles still queued at SimDurationSeconds
+    var saturatedForecourt = ForecourtSimulator.Run(ForecourtConfig.Default with
+    {
+        ArrivalRate = 0.25, // 15 veh/min into 1 pump → heavily saturated
+        NumServers = 1,
+        SimDurationSeconds = 300,
+        RandomSeed = 42
+    });
+    t.True("FIX1", "Saturated forecourt reports positive wait including end-of-run queued vehicles",
+        saturatedForecourt.AverageWaitingTime > 50.0 && saturatedForecourt.MaxQueueLength > 10,
+        $"avgWq={saturatedForecourt.AverageWaitingTime:F1}s, maxQ={saturatedForecourt.MaxQueueLength}");
+
+    // #5: Time-window shift filter splits morning vs evening peak cleanly
+    var multiShift = new List<ForecourtObservationRecord>
+    {
+        new() { ArrivalTime = "08:15:00", InterArrivalTime = 30 },
+        new() { ArrivalTime = "10:45:00", InterArrivalTime = 25 },
+        new() { ArrivalTime = "18:10:00", InterArrivalTime = 12 },
+        new() { ArrivalTime = "22:30:00", InterArrivalTime = 40 }
+    };
+    var morning = DatasetIngestionEngine.FilterByTimeWindow(multiShift, 6, 12);
+    var night   = DatasetIngestionEngine.FilterByTimeWindow(multiShift, 21, 6);
+    t.True("FIX5", "Time-window filter isolates Morning (2) and Night wraparound (1) shifts",
+        morning.Count == 2 && night.Count == 1, $"morning={morning.Count}, night={night.Count}");
+}
+
 return t.Summary();
 
 // ── Helpers ───────────────────────────────────────────────────────
