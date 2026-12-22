@@ -1,0 +1,44 @@
+name: Build Windows Single-File EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run FuelQ Verification Tests
+        run: dotnet run --project Tests/FuelQ.Tests
+
+      - name: Publish Standalone Single-File FuelQ.exe
+        run: >
+          dotnet publish FuelQ.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=None
+          -p:DebugSymbols=false
+          -o publish/win-x64
+
+      - name: Upload FuelQ.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FuelQ-win-x64
+          path: publish/win-x64/FuelQ.exe
+          if-no-files-found: error

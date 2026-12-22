@@ -9,31 +9,43 @@
 
             <!-- ══ PAGE HEADER ══ -->
             <TextBlock Text="Queueing Model Calculator" Style="{StaticResource PageTitle}" Margin="0,0,0,4"/>
-            <TextBlock Text="Instant answers from queueing theory: how long vehicles wait, how long the line gets, and how busy the pumps are."
-                       Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16"/>
+            <TextBlock Text="Instant answers from queueing theory: how long vehicles wait, how long the line gets, blocking probability, and priority class delays."
+                       Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
 
-            <controls:StepGuide Steps="Pick a model :: M/M = random arrivals and fueling times. G = any pattern. 1 or s = number of pumps.|Enter your numbers :: Time between arrivals, fueling time, pumps. Results update as you type.|Read the results :: Green banner = the queue settles. Hover any tile for a plain-English meaning."/>
+            <controls:StepGuide Steps="Pick a model :: Standard (M/M/1, M/M/s, M/G, G/G), special service (M/D/1, M/Ek/1), finite capacity (K), infinite servers (∞), or Priority.|Enter your numbers :: Time between arrivals, fueling time, pumps, capacity K, or priority shares. Results update live.|Read the results :: Green banner = steady-state equilibrium. Review KPIs, formulas, per-class priority table, and P(n)."/>
 
-            <!-- ══ MODEL SELECTION TABS (6 Models) ══ -->
-            <WrapPanel Margin="0,0,0,12">
-                <Button x:Name="BtnMM1" Content="M/M/1 (Single Server)" Click="ModelTab_Click" Tag="MM1"
+            <!-- ══ MODEL SELECTION TABS (12 Models) ══ -->
+            <WrapPanel x:Name="PanelModelTabs" Margin="0,0,0,12">
+                <Button x:Name="BtnMM1" Content="M/M/1" Click="ModelTab_Click" Tag="MM1"
                         Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMMS" Content="M/M/s (Multi Server)" Click="ModelTab_Click" Tag="MMS"
+                <Button x:Name="BtnMMS" Content="M/M/s" Click="ModelTab_Click" Tag="MMS"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMG1" Content="M/G/1 (General Service)" Click="ModelTab_Click" Tag="MG1"
+                <Button x:Name="BtnMD1" Content="M/D/1" Click="ModelTab_Click" Tag="MD1"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMGS" Content="M/G/s (Multi General Service)" Click="ModelTab_Click" Tag="MGS"
+                <Button x:Name="BtnMEK1" Content="M/Ek/1" Click="ModelTab_Click" Tag="MEK1"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnGG1" Content="G/G/1 (General Both)" Click="ModelTab_Click" Tag="GG1"
+                <Button x:Name="BtnMG1" Content="M/G/1" Click="ModelTab_Click" Tag="MG1"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnGGS" Content="G/G/s (Multi General Both)" Click="ModelTab_Click" Tag="GGS"
+                <Button x:Name="BtnMGS" Content="M/G/s" Click="ModelTab_Click" Tag="MGS"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnGG1" Content="G/G/1" Click="ModelTab_Click" Tag="GG1"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnGGS" Content="G/G/s" Click="ModelTab_Click" Tag="GGS"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnMM1K" Content="M/M/1/K" Click="ModelTab_Click" Tag="MM1K"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnMMSK" Content="M/M/s/K" Click="ModelTab_Click" Tag="MMSK"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnMMINF" Content="M/M/∞" Click="ModelTab_Click" Tag="MMINF"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
+                <Button x:Name="BtnMM1PRIO" Content="M/M/1 Priority" Click="ModelTab_Click" Tag="MM1PRIO"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
             </WrapPanel>
 
             <!-- ══ MODEL DESCRIPTION BANNER ══ -->
             <Border Background="#211C12" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="8" Padding="16,10" Margin="0,0,0,16">
                 <TextBlock x:Name="TxtModelDescription"
-                           Text="🟢 M/M/1: Single server. Poisson arrivals + Exponential service (both fixed). Lq = ρ²/(1−ρ)."
+                           Text="M/M/1 · Single server. Poisson arrivals + Exponential service (both fixed). Exact formula: Lq = ρ²/(1−ρ)."
                            FontSize="12.5" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap"/>
             </Border>
 
@@ -104,7 +116,75 @@
                         <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
                         <TextBlock Text="NUMBER OF SERVERS / PUMPS (s)" Style="{StaticResource FieldLabel}"/>
                         <TextBox x:Name="TbNumServers" Text="2" Width="180" HorizontalAlignment="Left" TextChanged="Param_Changed"/>
-                        <TextBlock Text="Active parallel dispensers available to incoming vehicles" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
+                        <TextBlock Text="Active parallel dispensers available to incoming vehicles (1 to 50)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
+                    </StackPanel>
+
+                    <!-- Erlang-k Shape Input (k) for M/Ek/1 -->
+                    <StackPanel x:Name="PanelErlangK" Visibility="Collapsed" Margin="0,0,0,14">
+                        <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
+                        <TextBlock Text="ERLANG SHAPE PARAMETER (k PHASES)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="TbErlangK" Text="3" Width="180" HorizontalAlignment="Left" TextChanged="Param_Changed"/>
+                        <TextBlock Text="Integer k ≥ 1 (k = 1 reduces to M/M/1; k → ∞ approaches M/D/1)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
+                    </StackPanel>
+
+                    <!-- Finite System Capacity Input (K) for M/M/1/K and M/M/s/K -->
+                    <StackPanel x:Name="PanelCapacityK" Visibility="Collapsed" Margin="0,0,0,14">
+                        <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
+                        <TextBlock Text="MAXIMUM SYSTEM CAPACITY (K = IN SERVICE + WAITING)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="TbCapacityK" Text="10" Width="180" HorizontalAlignment="Left" TextChanged="Param_Changed"/>
+                        <TextBlock Text="Arriving vehicles when n = K are blocked (K ≥ s; system is always stable)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
+                    </StackPanel>
+
+                    <!-- Priority Classes Input for M/M/1 Priority (Cobham Non-Preemptive) -->
+                    <StackPanel x:Name="PanelCalcPriority" Visibility="Collapsed" Margin="0,0,0,14">
+                        <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                <TextBlock Text="PRIORITY CLASSES (COBHAM NON-PREEMPTIVE)" Style="{StaticResource FieldLabel}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                <RadioButton x:Name="RbCalcPrio3" Content="3 Classes" IsChecked="True" Checked="CalcPrioCount_Changed"/>
+                                <RadioButton x:Name="RbCalcPrio2" Content="2 Classes" Checked="CalcPrioCount_Changed"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtCalcPrioSum" Grid.Column="1" Text="Sum: 100%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StatusGreenText}" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="100"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="P1" FontWeight="Bold" Foreground="{StaticResource AccentRed}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TbCalcPrio1Name" Grid.Column="1" Text="Emergency / Ambulance" TextChanged="Param_Changed"/>
+                            <TextBox x:Name="TbCalcPrio1Share" Grid.Column="3" Text="15" TextChanged="Param_Changed"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="100"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="P2" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TbCalcPrio2Name" Grid.Column="1" Text="Fleet / VIP" TextChanged="Param_Changed"/>
+                            <TextBox x:Name="TbCalcPrio2Share" Grid.Column="3" Text="25" TextChanged="Param_Changed"/>
+                        </Grid>
+                        <Grid x:Name="RowCalcPrio3" Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="36"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="100"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="P3" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TbCalcPrio3Name" Grid.Column="1" Text="Regular" TextChanged="Param_Changed"/>
+                            <TextBox x:Name="TbCalcPrio3Share" Grid.Column="3" Text="60" TextChanged="Param_Changed"/>
+                        </Grid>
+                        <TextBlock Text="Arrival share % per class (P1 = highest priority; shares are normalized to 100%)" FontSize="11" Foreground="{StaticResource TextMuted}"/>
                     </StackPanel>
 
                     <!-- Real-Time Derived Display -->
@@ -193,7 +273,7 @@
                     <!-- Service Distribution -->
                     <TextBlock Text="SERVICE DISTRIBUTION" Style="{StaticResource FieldLabel}" Margin="0,4,0,6"/>
                     <Border x:Name="PanelServiceFixed" Background="#132219" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="0,0,0,8">
-                        <TextBlock Text="🔒 Exponential Service Distribution (Fixed Cs = 1.0)" FontSize="12" Foreground="{StaticResource StatusGreenText}" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TxtServiceFixedLabel" Text="🔒 Exponential Service Distribution (Fixed Cs = 1.0)" FontSize="12" Foreground="{StaticResource StatusGreenText}" FontWeight="SemiBold"/>
                     </Border>
                     <StackPanel x:Name="PanelServiceChoice" Visibility="Collapsed">
                         <ComboBox x:Name="CbServiceDist" SelectionChanged="ServiceDist_Changed" Margin="0,0,0,8">
@@ -255,6 +335,24 @@
                         <TextBlock x:Name="TxtStabilityDetail" Text="The service facility operates within steady-state capacity limits." FontSize="12" Foreground="{StaticResource TextPrimary}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
+
+                <!-- Finite Capacity Blocking Callout (M/M/1/K and M/M/s/K) -->
+                <UniformGrid x:Name="PanelFiniteCapResults" Columns="2" Visibility="Collapsed" Margin="0,0,0,12">
+                    <Border Style="{StaticResource KpiTile}" BorderBrush="{StaticResource AccentRed}">
+                        <StackPanel>
+                            <TextBlock Text="BLOCKING PROBABILITY (P_K)" Style="{StaticResource KpiLabel}"/>
+                            <TextBlock x:Name="MetricPk" Text="0.00%" Style="{StaticResource MeterValue}" Foreground="{StaticResource AccentRed}"/>
+                            <TextBlock Text="Fraction of arrivals lost when system is full (n = K)" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource KpiTile}" BorderBrush="{StaticResource AccentCyanBrush}">
+                        <StackPanel>
+                            <TextBlock Text="EFFECTIVE ARRIVAL RATE (λ_eff)" Style="{StaticResource KpiLabel}"/>
+                            <TextBlock x:Name="MetricLambdaEff" Text="0.0000" Style="{StaticResource MeterValue}" Foreground="{StaticResource AccentCyanBrush}"/>
+                            <TextBlock x:Name="MetricLambdaEffUnit" Text="vehicles / min admitted = λ(1 − P_K)" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
 
                 <!-- 10 Metric Cards Grid -->
                 <UniformGrid Columns="5" Rows="2" Margin="0,0,0,16">
@@ -340,6 +438,28 @@
                     </Border>
                 </UniformGrid>
 
+                <!-- Per-Class Priority Results Table (M/M/1 Priority Cobham) -->
+                <Border x:Name="BorderCalcPriorityResults" Visibility="Collapsed" Background="{StaticResource CardSurface}" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="PER-CLASS PRIORITY METRICS (COBHAM NON-PREEMPTIVE M/M/1)" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock x:Name="TxtCalcPrioritySummary" Text="Exact class-level Wq, W, Lq, L alongside overall weighted averages shown above." FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                        <DataGrid x:Name="GridCalcPriorityResults" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                  Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="65"/>
+                                <DataGridTextColumn Header="Class Name" Binding="{Binding Name}" Width="180"/>
+                                <DataGridTextColumn Header="Share %" Binding="{Binding SharePct, StringFormat={}{0:F1}%}" Width="80"/>
+                                <DataGridTextColumn Header="λ_k" Binding="{Binding Lambda, StringFormat=F4}" Width="85"/>
+                                <DataGridTextColumn Header="ρ_k" Binding="{Binding RhoK, StringFormat=F4}" Width="80"/>
+                                <DataGridTextColumn Header="Wq_k" Binding="{Binding Wq, StringFormat=F4}" Width="95"/>
+                                <DataGridTextColumn Header="W_k" Binding="{Binding W, StringFormat=F4}" Width="95"/>
+                                <DataGridTextColumn Header="Lq_k" Binding="{Binding Lq, StringFormat=F4}" Width="95"/>
+                                <DataGridTextColumn Header="L_k" Binding="{Binding L, StringFormat=F4}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
                 <!-- Mathematical Formula Breakdown Card -->
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
                     <StackPanel>
@@ -359,7 +479,7 @@
                         <TextBlock Text="SYSTEM STATE PROBABILITIES P(n)" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Probability of exactly n vehicles being in the forecourt at steady-state" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
                         <TextBlock x:Name="TxtPnUnavailable" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource AccentOrange}" Margin="0,0,0,6"
-                                   Text="P(n) is only available for M/M/1 and M/M/s. For general (G) service or arrivals the state distribution is not geometric, so the M/M formulas would give wrong values."/>
+                                   Text="P(n) is available for Markovian models (M/M/1, M/M/s, M/M/1/K, M/M/s/K, M/M/∞). For general service, Erlang, deterministic, or priority models the state distribution is not geometric."/>
                         <DataGrid x:Name="GridStateProbabilities" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>

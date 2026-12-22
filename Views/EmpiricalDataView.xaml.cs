@@ -58,7 +58,7 @@ public partial class EmpiricalDataView : UserControl
         string fileName = System.IO.Path.GetFileName(dlg.FileName);
         StatusRecords.Text = _records.Count > 0
             ? $"● {_records.Count} records loaded from {fileName}"
-            : $"⚠ 0 valid records found in {fileName} (expected 14-column .csv)";
+            : $"⚠ 0 valid records found in {fileName} (need numeric IAT / ServiceDuration or ArrivalTime columns)";
         StatusSession.Text        = _records.Count > 0 ? "Loaded from CSV" : "No valid rows loaded";
         StatusOutliers.Visibility = Visibility.Collapsed;
         UpdateHistograms();
@@ -76,7 +76,30 @@ public partial class EmpiricalDataView : UserControl
     private void RunChiSquare_Click(object sender, RoutedEventArgs e)
     {
         if (_records.Count < 10) { StatusRecords.Text = "Need at least 10 records to run Chi-Square."; return; }
-        var result = ChiSquareGoodnessOfFit.Run(_records);
+        ExecuteChiSquare();
+    }
+
+    private void ChiConfig_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _records.Count < 10) return;
+        ExecuteChiSquare();
+    }
+
+    private void ExecuteChiSquare()
+    {
+        var target = CbChiTarget.SelectedIndex == 1
+            ? ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration
+            : ChiSquareGoodnessOfFit.TargetMetric.InterArrivalTime;
+
+        var dist = CbChiDist.SelectedIndex switch
+        {
+            1 => ChiSquareGoodnessOfFit.CandidateDistribution.Normal,
+            2 => ChiSquareGoodnessOfFit.CandidateDistribution.Uniform,
+            3 => ChiSquareGoodnessOfFit.CandidateDistribution.Gamma,
+            _ => ChiSquareGoodnessOfFit.CandidateDistribution.Exponential
+        };
+
+        var result = ChiSquareGoodnessOfFit.Run(_records, target, dist);
         DisplayChiSquareResult(result);
     }
 
@@ -135,14 +158,15 @@ public partial class EmpiricalDataView : UserControl
 
     private void DisplayChiSquareResult(ChiSquareGoodnessOfFit.Result r)
     {
-        ChiBins.Text    = r.Bins.ToString();
-        ChiDf.Text      = r.DegreesOfFreedom.ToString();
-        ChiStat.Text    = r.ChiSquareStat.ToString("F2");
-        ChiCritical.Text= r.CriticalValue.ToString("F2");
-        ChiPValue.Text  = r.PValue.ToString("F3");
+        ChiBins.Text     = r.Bins.ToString();
+        ChiDf.Text       = r.DegreesOfFreedom.ToString();
+        ChiDfHint.Text   = $"k - 1 - p(={r.EstimatedParams})";
+        ChiStat.Text     = r.ChiSquareStat.ToString("F2");
+        ChiCritical.Text = r.CriticalValue.ToString("F2");
+        ChiPValue.Text   = r.PValue.ToString("F3");
 
-        ChiStatHint.Text       = r.H0Accepted ? "χ² < Critical ✓" : "χ² ≥ Critical ✗";
-        ChiHypothesisLabel.Text= $"Tested Null Hypothesis: Exponential (λ = {r.EstimatedLambda:F4} veh/s)";
+        ChiStatHint.Text        = r.H0Accepted ? "χ² < Critical ✓" : "χ² ≥ Critical ✗";
+        ChiHypothesisLabel.Text = $"H₀ ({r.TargetLabel}): {r.DistributionLabel} ({r.ParameterSummary})";
 
         ChiPValue.Foreground = r.H0Accepted
             ? (Brush)FindResource("StatusGreenText")
@@ -153,11 +177,14 @@ public partial class EmpiricalDataView : UserControl
         ChiVerdictBorder.BorderBrush = accept ? (Brush)FindResource("StatusGreenBorder") : (Brush)FindResource("StatusRedBorder");
 
         ChiVerdict.Foreground = accept ? (Brush)FindResource("StatusGreenText") : (Brush)FindResource("StatusRedText");
+        string implication = r.TargetLabel.StartsWith("Service", StringComparison.OrdinalIgnoreCase) && !accept && r.DistributionLabel == "Exponential"
+            ? " Use M/G/1, M/G/s, or DES instead of M/M/s."
+            : string.Empty;
+
         ChiVerdict.Text = accept
-            ? $"✓ H0 Not Rejected: Inter-arrival times are consistent with an Exponential distribution\n" +
-              $"At α = 0.05, χ² = {r.ChiSquareStat:F2} < critical {r.CriticalValue:F2} (p = {r.PValue:F3}). " +
-              $"The Poisson arrival assumption is not contradicted by this dataset."
-            : $"✗ H0 Rejected: Data does not fit Exponential Distribution\n" +
-              $"At α = 0.05, χ² = {r.ChiSquareStat:F2} ≥ critical {r.CriticalValue:F2} (p = {r.PValue:F3}).";
+            ? $"✓ H0 Not Rejected: {r.TargetLabel} are consistent with {r.DistributionLabel}\n" +
+              $"At α = 0.05, χ² = {r.ChiSquareStat:F2} < critical {r.CriticalValue:F2} (p = {r.PValue:F3})."
+            : $"✗ H0 Rejected: {r.TargetLabel} do not fit {r.DistributionLabel}\n" +
+              $"At α = 0.05, χ² = {r.ChiSquareStat:F2} ≥ critical {r.CriticalValue:F2} (p = {r.PValue:F3}).{implication}";
     }
 }

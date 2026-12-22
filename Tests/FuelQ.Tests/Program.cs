@@ -204,6 +204,229 @@ t.Section("Forecourt simulator");
         sim.Logs.Where(l => l.EventType == "Queued").All(l => l.Notes.Contains("ahead")));
 }
 
+// ── New analytical calculators (M/M/1/K, M/M/s/K, M/M/∞, Priority M/M/1) ──
+t.Section("Extended analytical calculators");
+{
+    // M/M/1/K with ρ = 1 (λ = μ = 2, K = 5) → uniform P(n) = 1/6, L = K/2 = 2.5
+    var mm1kEq = MM1KCalculator.Calculate(2.0, 2.0, 5).Metrics!;
+    t.Near("EXT", "M/M/1/5 (ρ=1): P0 = P_K = 1/6", mm1kEq.BlockingProbability, 1.0 / 6.0, 1e-9);
+    t.Near("EXT", "M/M/1/5 (ρ=1): L = K/2 = 2.5", mm1kEq.L, 2.5, 1e-9);
+    t.Near("EXT", "M/M/1/5 (ρ=1): λ_eff = λ(1−P_K) = 5/3", mm1kEq.EffectiveLambda, 5.0 / 3.0, 1e-9);
+
+    // M/M/1/K textbook: λ = 2, μ = 3, K = 4 (a = 2/3)
+    // P0 = (1 - 2/3) / (1 - (2/3)^5) = (1/3) / (211/243) = 81/211
+    // P4 = (81/211) * (16/81) = 16/211
+    var mm1k = MM1KCalculator.Calculate(2.0, 3.0, 4).Metrics!;
+    t.Near("EXT", "M/M/1/4 (λ=2, μ=3): P0 = 81/211", mm1k.P0, 81.0 / 211.0, 1e-9);
+    t.Near("EXT", "M/M/1/4 (λ=2, μ=3): P_K = 16/211", mm1k.BlockingProbability, 16.0 / 211.0, 1e-9);
+    t.Near("EXT", "M/M/1/4: Σ n·P(n) equals L", SumNPn(mm1k), mm1k.L, 1e-9);
+
+    // M/M/s/K with s = 1 must match M/M/1/K identically
+    var mmsk1 = MMsKCalculator.Calculate(2.0, 3.0, 1, 4).Metrics!;
+    t.Near("EXT", "M/M/1/4 via MMsKCalculator matches MM1KCalculator (L)", mmsk1.L, mm1k.L, 1e-9);
+    t.Near("EXT", "M/M/1/4 via MMsKCalculator matches MM1KCalculator (P_K)", mmsk1.BlockingProbability, mm1k.BlockingProbability, 1e-9);
+
+    // M/M/2/4 textbook: λ = 2, μ = 1 (a = 2, ρ = 1)
+    // Unnormalized weights: c0=1, c1=2, c2=2, c3=2, c4=2 → sum = 9 → P0 = 1/9, P4 = 2/9
+    // L = (0*1 + 1*2 + 2*2 + 3*2 + 4*2)/9 = 20/9, Lq = (1*2 + 2*2)/9 = 6/9 = 2/3
+    var mmsk2 = MMsKCalculator.Calculate(2.0, 1.0, 2, 4).Metrics!;
+    t.Near("EXT", "M/M/2/4 (λ=2, μ=1): P0 = 1/9", mmsk2.P0, 1.0 / 9.0, 1e-9);
+    t.Near("EXT", "M/M/2/4 (λ=2, μ=1): P_K = 2/9", mmsk2.BlockingProbability, 2.0 / 9.0, 1e-9);
+    t.Near("EXT", "M/M/2/4 (λ=2, μ=1): L = 20/9", mmsk2.L, 20.0 / 9.0, 1e-9);
+    t.Near("EXT", "M/M/2/4 (λ=2, μ=1): Lq = 2/3", mmsk2.Lq, 2.0 / 3.0, 1e-9);
+    t.Near("EXT", "M/M/2/4: Σ n·P(n) equals L", SumNPn(mmsk2), mmsk2.L, 1e-9);
+
+    // M/M/∞: λ = 6, μ = 2 → a = 3, L = 3, W = 0.5, Lq = 0, Wq = 0, P0 = e^-3
+    var mminf = MMInfCalculator.Calculate(6.0, 2.0).Metrics!;
+    t.Near("EXT", "M/M/∞ (λ=6, μ=2): L = 3.0", mminf.L, 3.0, 1e-9);
+    t.Near("EXT", "M/M/∞ (λ=6, μ=2): W = 0.5", mminf.W, 0.5, 1e-9);
+    t.True("EXT", "M/M/∞: Lq = 0 and Wq = 0", mminf.Lq == 0.0 && mminf.Wq == 0.0);
+    t.Near("EXT", "M/M/∞ (λ=6, μ=2): P0 = e⁻³", mminf.P0, Math.Exp(-3.0), 1e-9);
+    t.Near("EXT", "M/M/∞: Σ n·P(n) equals L", SumNPn(mminf), mminf.L, 1e-6);
+
+    // Non-preemptive Cobham M/M/1 Priority: λ = 0.8, μ = 1.0, 2 equal classes (λ1=0.4, λ2=0.4)
+    // W0 = ρ/μ = 0.8; σ1 = 0.4, σ2 = 0.8
+    // Wq1 = 0.8 / (1 * 0.6) = 4/3; Wq2 = 0.8 / (0.6 * 0.2) = 20/3
+    // Overall Wq = 0.5*(4/3) + 0.5*(20/3) = 4.0 == M/M/1 Wq (Kleinrock conservation!)
+    var prio2 = MM1PriorityCalculator.Calculate(0.8, 1.0, [(1, "High", 0.5), (2, "Low", 0.5)]).Metrics!;
+    t.Near("EXT", "Cobham M/M/1 Priority: Wq1 = 4/3", prio2.Classes[0].Wq, 4.0 / 3.0, 1e-9);
+    t.Near("EXT", "Cobham M/M/1 Priority: Wq2 = 20/3", prio2.Classes[1].Wq, 20.0 / 3.0, 1e-9);
+    t.Near("EXT", "Cobham M/M/1 Priority obeys Kleinrock conservation (overall Wq = M/M/1 Wq = 4.0)",
+        prio2.Overall.Wq, MM1Calculator.Calculate(0.8, 1.0).Metrics!.Wq, 1e-9);
+}
+
+// ── Priority DES, Preemptive-Resume work conservation, Deterministic & Finite K ──
+t.Section("Priority DES, Deterministic & Finite Capacity K");
+{
+    var classes3 = DESSimConfig.DefaultPriorityClasses;
+
+    // 1. Non-preemptive priority DES (M/M/1, λ = 0.8, μ = 1.0)
+    var npSim = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 20_000, 1e9, 42,
+        new DistConfig(DistType.Exponential, 1.25),
+        new DistConfig(DistType.Exponential, 1.0),
+        QueueDiscipline.PriorityNonPreemptive,
+        classes3));
+
+    t.True("PRIO", "Non-preemptive priority populates 3 per-priority KPI rows", npSim.PriorityKpis?.Count == 3);
+    double npWq1 = npSim.PriorityKpis![0].AvgWq;
+    double npWq2 = npSim.PriorityKpis![1].AvgWq;
+    double npWq3 = npSim.PriorityKpis![2].AvgWq;
+    t.True("PRIO", "Non-preemptive: High-priority Avg Wq ≤ Medium ≤ Low",
+        npWq1 <= npWq2 && npWq2 <= npWq3,
+        $"Wq1={npWq1:F3}, Wq2={npWq2:F3}, Wq3={npWq3:F3}");
+    t.True("PRIO", "Non-preemptive: zero preemptions occur",
+        npSim.CustomerRows.All(r => r.PreemptedCount == 0));
+
+    // Check against Cobham theoretical Wq for P1 and P3 (within 15% Monte Carlo tolerance)
+    var cobham = MM1PriorityCalculator.Calculate(0.8, 1.0,
+        classes3.Select(c => (c.Priority, c.Name, c.Probability)).ToList()).Metrics!;
+    t.Near("PRIO", "Non-preemptive P1 Avg Wq matches Cobham theory (within 15%)",
+        npWq1, cobham.Classes[0].Wq, 0.15 * cobham.Classes[0].Wq);
+    t.True("PRIO", "Theoretical comparison includes Cobham per-class Wq(P1)",
+        npSim.ComparisonRows.Any(r => r.Symbol == "Wq(P1)"));
+
+    // 2. Preemptive-resume priority DES (M/M/1, λ = 0.8, μ = 1.0)
+    var prSim = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 20_000, 1e9, 42,
+        new DistConfig(DistType.Exponential, 1.25),
+        new DistConfig(DistType.Exponential, 1.0),
+        QueueDiscipline.PriorityPreemptiveResume,
+        classes3));
+
+    double prWq1 = prSim.PriorityKpis![0].AvgWq;
+    double prWq2 = prSim.PriorityKpis![1].AvgWq;
+    double prWq3 = prSim.PriorityKpis![2].AvgWq;
+    t.True("PRIO", "Preemptive-resume: High-priority Avg Wq ≤ Medium ≤ Low",
+        prWq1 <= prWq2 && prWq2 <= prWq3,
+        $"Wq1={prWq1:F3}, Wq2={prWq2:F3}, Wq3={prWq3:F3}");
+    t.True("PRIO", "Preemptive-resume: preemptions actually occur under load",
+        prSim.CustomerRows.Any(r => r.PreemptedCount > 0),
+        $"total preemptions = {prSim.CustomerRows.Sum(r => r.PreemptedCount)}");
+
+    // Work conservation: for every customer, W - Wq == ServiceTime, and total busy time == Σ ServiceTime
+    bool workPerCustomerOk = prSim.CustomerRows.All(r => Math.Abs((r.TimeInSystem - r.WaitingTime) - r.ServiceTime) < 1e-2);
+    double sumService = prSim.CustomerRows.Sum(r => r.ServiceTime);
+    double busyFromUtil = prSim.ServerUtilization * prSim.TotalSimTime; // s = 1
+    t.True("PRIO", "Preemptive-resume conserves service work per customer (W − Wq = S)", workPerCustomerOk);
+    t.Near("PRIO", "Preemptive-resume conserves total server busy work (ρ·T = Σ S)",
+        busyFromUtil, sumService, 0.005 * sumService);
+
+    // 3. Deterministic service (M/D/1)
+    var md1Sim = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 20_000, 1e9, 11,
+        new DistConfig(DistType.Exponential, 1.25),
+        new DistConfig(DistType.Deterministic, 1.0)));
+    var md1Theo = MD1Calculator.Calculate(0.8, 1.0).Metrics!;
+    t.Near("EXT", "M/D/1 DES Wq matches theory (2.0) within 10%", md1Sim.AvgWaitingTime, md1Theo.Wq, 0.10 * md1Theo.Wq);
+    t.True("EXT", "M/D/1 theoretical comparison labels M/D/1",
+        md1Sim.ComparisonRows.Any(r => r.MetricName.Contains("M/D/1")));
+
+    // 4. Finite capacity K (M/M/1/4, λ = 2, μ = 3 → P_K = 16/211 ≈ 7.58%)
+    var mm1kSim = GeneralDESimulator.Run(new DESSimConfig(
+        1, TimeUnitType.Minutes, 30_000, 1e9, 42,
+        new DistConfig(DistType.Exponential, 0.5),
+        new DistConfig(DistType.Exponential, 1.0 / 3.0),
+        QueueDiscipline.FCFS,
+        null,
+        MaxQueueCapacity: 4));
+    double simPk = (double)mm1kSim.BalkedCount / (mm1kSim.TotalCustomersServed + mm1kSim.BalkedCount);
+    t.True("EXT", "Finite capacity K=4 blocks arrivals (BalkedCount > 0)", mm1kSim.BalkedCount > 0, $"balked = {mm1kSim.BalkedCount}");
+    t.Near("EXT", "M/M/1/4 DES blocking probability P_K matches theory (7.58% ± 1%)", simPk, 16.0 / 211.0, 0.01);
+    t.True("EXT", "M/M/1/4 theoretical comparison includes P_K and λ_eff",
+        mm1kSim.ComparisonRows.Any(r => r.Symbol == "P_K") && mm1kSim.ComparisonRows.Any(r => r.Symbol == "λ_eff"));
+}
+
+// ── Flexible CSV Ingestion ────────────────────────────────────────
+t.Section("Flexible CSV loader");
+{
+    string tmpDir = Path.Combine(Path.GetTempPath(), $"fuelq_csv_test_{Guid.NewGuid():N}");
+    Directory.CreateDirectory(tmpDir);
+    try
+    {
+        // 1. Minimal 2-column CSV with alias headers
+        string csv2 = Path.Combine(tmpDir, "two_col.csv");
+        File.WriteAllText(csv2, "IAT (sec),Service_Time\n12.5,40.0\n8.0,35.5\n15.2,90.0\n");
+        var r2 = DatasetIngestionEngine.LoadFromCsv(csv2);
+        t.True("CSV", "2-column aliased CSV loads all 3 rows", r2.Count == 3);
+        t.Near("CSV", "2-column CSV parses IAT and ServiceDuration", r2[0].InterArrivalTime + r2[0].ServiceDuration, 52.5, 1e-6);
+        t.True("CSV", "2-column CSV auto-fills default VehicleId", r2[0].VehicleId == "VEH-001");
+
+        // 2. Headerless 2-column numeric CSV
+        string csvNoHdr = Path.Combine(tmpDir, "headerless.csv");
+        File.WriteAllText(csvNoHdr, "10.0,30.0\n20.0,45.0\n");
+        var rNoHdr = DatasetIngestionEngine.LoadFromCsv(csvNoHdr);
+        t.True("CSV", "Headerless 2-column CSV preserves first row as data", rNoHdr.Count == 2 && rNoHdr[0].InterArrivalTime == 10.0);
+
+        // 3. ArrivalTime-only CSV derives IAT automatically
+        string csvArr = Path.Combine(tmpDir, "arrivals.csv");
+        File.WriteAllText(csvArr, "ID,ArrivalTime,ServiceTime\nV1,17:00:00,30\nV2,17:00:15,45\nV3,17:00:40,50\n");
+        var rArr = DatasetIngestionEngine.LoadFromCsv(csvArr);
+        t.True("CSV", "3-column ArrivalTime CSV loads all 3 rows", rArr.Count == 3);
+        t.Near("CSV", "ArrivalTime CSV derives IAT = 15s for row 2", rArr[1].InterArrivalTime, 15.0, 1e-6);
+        t.Near("CSV", "ArrivalTime CSV derives IAT = 25s for row 3", rArr[2].InterArrivalTime, 25.0, 1e-6);
+
+        // 4. Classic 14-column CSV still loads identically
+        string csv14 = Path.Combine(tmpDir, "full14.csv");
+        File.WriteAllText(csv14,
+            "VehicleId,VehicleType,ArrivalTime,InterArrivalTime,ServiceStartTime,ServiceDuration,DispensingDuration,PaymentMethod,FuelGrade,ExtraService,ReceiptIssued,ServiceEndTime,TotalSystemTime,IsOutlier\n" +
+            "VEH-001,Bike,17:00:10,10.0,17:00:12,35.0,21.7,Cash,Petrol,None,False,17:00:47,37.0,False\n");
+        var r14 = DatasetIngestionEngine.LoadFromCsv(csv14);
+        t.True("CSV", "Classic 14-column CSV still loads identically",
+            r14.Count == 1 && r14[0].VehicleType == "Bike" && r14[0].DispensingDuration == 21.7 && r14[0].TotalSystemTime == 37.0);
+    }
+    finally
+    {
+        if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, recursive: true);
+    }
+}
+
+// ── Service-time & multi-distribution Chi-Square ──────────────────
+t.Section("Service-time & multi-distribution Chi-Square");
+{
+    var baseline = DatasetIngestionEngine.Generate(2026);
+    var svcExp = ChiSquareGoodnessOfFit.Run(baseline,
+        ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration,
+        ChiSquareGoodnessOfFit.CandidateDistribution.Exponential);
+    t.True("CHI", "Bimodal 70/30 synthetic service times reject Exponential H0",
+        !svcExp.H0Accepted, $"χ² = {svcExp.ChiSquareStat:F2}, p = {svcExp.PValue:F3}");
+
+    // True Normal sample should pass Normal χ² (df = 7)
+    var rng = new Random(123);
+    var normRecs = Enumerable.Range(0, 500)
+        .Select(_ => new ForecourtObservationRecord { ServiceDuration = new NormalDistribution(60, 10).Sample(rng) })
+        .ToList();
+    var svcNorm = ChiSquareGoodnessOfFit.Run(normRecs,
+        ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration,
+        ChiSquareGoodnessOfFit.CandidateDistribution.Normal);
+    t.True("CHI", "Normal service sample passes Normal χ² (df = 7)",
+        svcNorm.H0Accepted && svcNorm.DegreesOfFreedom == 7,
+        $"χ² = {svcNorm.ChiSquareStat:F2}, crit = {svcNorm.CriticalValue:F2}, p = {svcNorm.PValue:F3}");
+
+    // True Uniform sample should pass Uniform χ² (df = 7)
+    var uniRng = new Random(42);
+    var uniRecs = Enumerable.Range(0, 1000)
+        .Select(_ => new ForecourtObservationRecord { ServiceDuration = 20 + uniRng.NextDouble() * 40 })
+        .ToList();
+    var svcUni = ChiSquareGoodnessOfFit.Run(uniRecs,
+        ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration,
+        ChiSquareGoodnessOfFit.CandidateDistribution.Uniform);
+    t.True("CHI", "Uniform service sample passes Uniform χ² (df = 7)",
+        svcUni.H0Accepted && svcUni.DegreesOfFreedom == 7,
+        $"χ² = {svcUni.ChiSquareStat:F2}, crit = {svcUni.CriticalValue:F2}, p = {svcUni.PValue:F3}");
+
+    // True Gamma sample should pass Gamma χ² (df = 7)
+    var gamRecs = Enumerable.Range(0, 500)
+        .Select(_ => new ForecourtObservationRecord { ServiceDuration = new GammaDistribution(3, 15).Sample(rng) })
+        .ToList();
+    var svcGam = ChiSquareGoodnessOfFit.Run(gamRecs,
+        ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration,
+        ChiSquareGoodnessOfFit.CandidateDistribution.Gamma);
+    t.True("CHI", "Gamma service sample passes Gamma χ² (df = 7)",
+        svcGam.H0Accepted && svcGam.DegreesOfFreedom == 7,
+        $"χ² = {svcGam.ChiSquareStat:F2}, crit = {svcGam.CriticalValue:F2}, p = {svcGam.PValue:F3}");
+}
+
 return t.Summary();
 
 // ── Helpers ───────────────────────────────────────────────────────

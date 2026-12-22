@@ -8,7 +8,7 @@
 
 *Models, analyzes, and simulates the multi-server stochastic vehicle queuing system at the Shell Petrol Pump forecourt located at Maskan Chowrangi, Gulshan-e-Iqbal, Karachi.*
 
-[![Tests](https://img.shields.io/badge/Tests-54%20passing-brightgreen)](Tests/FuelQ.Tests)
+[![Tests](https://img.shields.io/badge/Tests-101%20passing-brightgreen)](Tests/FuelQ.Tests)
 [![.NET](https://img.shields.io/badge/.NET-10.0+-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp)](https://learn.microsoft.com/en-us/dotnet/csharp/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20Native-0078D4?logo=windows)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -93,6 +93,15 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 
 > **📦 Dependencies Note:** **Zero external packages or installations needed.** Everything in FuelQ (including custom charts, statistical distributions, and the simulation engine) is written in native C# / WPF.
 
+### Option B: Standalone Windows `.exe` (No .NET / IDE Required)
+
+If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET or an IDE:
+* **From GitHub Actions:** Open the **Actions** tab → **Build Windows Single-File EXE** → download the **`FuelQ-win-x64`** artifact and run `FuelQ.exe`.
+* **Build Locally:**
+  ```powershell
+  dotnet publish FuelQ.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
+  ```
+
 ---
 
 <a id="preview"></a>
@@ -105,27 +114,27 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 ![FuelQ Home Dashboard and Live Demo](Assets/screenshot-01.png)
 
 <details>
-<summary><strong>2. Queueing Model Calculator</strong> — Analytical solvers across 6 Kendall models (M/M/1 through G/G/s)</summary>
+<summary><strong>2. Queueing Model Calculator</strong> — Analytical solvers across 12 Kendall models (M/M/1, M/M/s, M/D/1, M/Ek/1, M/G, G/G, M/M/1/K, M/M/s/K, M/M/∞, Priority M/M/1)</summary>
 
-*Analytical solvers across 6 Kendall models (M/M/1, M/M/s, M/G/1, M/G/s, G/G/1, G/G/s) with live traffic intensity, utilization, and stability badges.*
+*Analytical solvers across 12 Kendall models (M/M/1, M/M/s, M/D/1, M/Ek/1, M/G/1, M/G/s, G/G/1, G/G/s, M/M/1/K, M/M/s/K, M/M/∞, and Non-Preemptive Cobham Priority M/M/1) with live traffic intensity, utilization, blocking probability P_K, effective arrival rate λ_eff, per-class priority metrics, and stability badges.*
 
 ![Queueing Model Calculator](Assets/screenshot-02.png)
 
 </details>
 
 <details>
-<summary><strong>3. Discrete Event Simulator (DES)</strong> — Vehicle-by-vehicle stochastic simulation &amp; theoretical verification</summary>
+<summary><strong>3. Discrete Event Simulator (DES)</strong> — FCFS &amp; Priority (Non-Preemptive / Preemptive-Resume), Capacity K &amp; theoretical verification</summary>
 
-*Event-driven stochastic simulation engine with custom distributions (Exponential, Normal, Uniform, Gamma), KPI cards, and theoretical verification.*
+*Stochastic simulation engine supporting FCFS, Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 classes via inverse-transform R_prio), optional system capacity K (balked/blocked KPI), custom distributions (Exponential, Normal, Uniform, Gamma, Deterministic), Per-Priority KPI Summary, and theoretical verification.*
 
 ![Discrete Event Simulator](Assets/screenshot-03.png)
 
 </details>
 
 <details>
-<summary><strong>4. Empirical Data &amp; Chi-Square Goodness-of-Fit</strong> — 320-vehicle dataset, IQR outliers &amp; Pearson χ² test</summary>
+<summary><strong>4. Empirical Data &amp; Chi-Square Goodness-of-Fit</strong> — Flexible CSV loader, IQR outliers &amp; Inter-Arrival / Service Time Pearson χ² test</summary>
 
-*320-vehicle dataset table, IQR outlier detection, observed distribution histograms, and Pearson Chi-Square (χ²) test report.*
+*320-vehicle synthetic baseline or flexible field CSV upload (14-column or minimal 1/2/3-column CSVs), IQR outlier detection on service times, observed distribution histograms, and Pearson Chi-Square (χ²) test for both Inter-Arrival Time and Service Time against Exponential, Normal, Uniform, or Gamma distributions.*
 
 ![Empirical Data and Chi-Square Test](Assets/screenshot-04.png)
 
@@ -146,10 +155,10 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 
 ## 🌟 Key Features
 
-* **Analytical Queueing Solvers:** Exact and approximation solutions for 8 Kendall models: **M/M/1**, **M/M/s** (Erlang-C), **M/G/1** (Pollaczek-Khinchine), **M/G/s** (Allen-Cunneen), **G/G/1** (Kingman), **G/G/s**, **M/D/1**, and **M/E<sub>k</sub>/1**.
-* **Simulation Table (DES Simulator page):** Multi-server FCFS simulation table (Lindley recursion) supporting Exponential, Normal, Uniform, and Gamma distributions. Every time is generated by inverse transform from the random number shown in the table, so each row can be checked by hand.
+* **Analytical Queueing Solvers:** Exact and approximation solutions for **12 Kendall models**: **M/M/1**, **M/M/s** (Erlang-C), **M/D/1**, **M/E<sub>k</sub>/1**, **M/G/1** (Pollaczek-Khinchine), **M/G/s** (Allen-Cunneen), **G/G/1** (Kingman), **G/G/s**, **M/M/1/K**, **M/M/s/K** (blocking probability `P_K` and `λ_eff`), **M/M/∞**, and **M/M/1 Priority** (Cobham non-preemptive per-class `Wq` and `W`).
+* **Discrete Event Simulator (DES Simulator page):** Supports **FCFS** (exact Lindley-recursion inverse-transform table), **Non-Preemptive Priority**, and **Preemptive-Resume Priority** (configurable 2 or 3 classes sampled via `R_prio`, with Per-Priority KPI Summary and preemption tracking), optional **finite system capacity `K`** with Balked/Blocked KPI, and **Exponential, Normal, Uniform, Gamma (Erlang-k), and Deterministic** distributions.
 * **Forecourt-Specific Modeling:** Event-list DES for Shell Maskan with a 70/30 motorcycle/car fleet mix (a model parameter) and cash vs. card lane segregation, with shortest-queue pump routing.
-* **Observation Data & Goodness-of-Fit:** 320-vehicle **synthetic** baseline dataset (generated, not field data; load a real CSV to test the site), IQR outlier detection on service times, and a Chi-Square (χ²) Goodness-of-Fit test (α = 0.05).
+* **Observation Data & Goodness-of-Fit:** 320-vehicle **synthetic** baseline dataset plus a **flexible CSV loader** (supports full 14-column CSVs as well as minimal 1/2/3-column CSVs with header aliases or timestamp-derived IAT), IQR outlier detection on service times, and a **Pearson Chi-Square (χ²) Goodness-of-Fit test** (α = 0.05) for **both Inter-Arrival Time and Service Time** against Exponential, Normal, Uniform, and Gamma distributions.
 * **Model Benchmarking & Sensitivity:** Side-by-side analytical vs. simulated validation, Lq vs. ρ sensitivity curves, and one-click LaTeX table exports.
 * **AI Prompts & Engineering Audit:** Complete transparency log of prompt engineering and architectural validation *(hidden by default — toggle with `Ctrl + Shift + A` or 5 quick clicks on the FuelQ logo)*.
 
@@ -169,6 +178,10 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 | **G/G/s** | `Wq ≈ [(Ca² + Cs²) / 2] · Wq(M/M/s)` *(Allen-Cunneen)* | Approximation |
 | **M/D/1** | `Lq = ρ² / [2 · (1 - ρ)]` *(Deterministic service, σ = 0)* | Exact closed-form |
 | **M/Ek/1** | `Lq = [(1 + k) / (2k)] · [ρ² / (1 - ρ)]` *(Erlang-k service)* | Exact closed-form |
+| **M/M/1/K** | `P_K = P₀ · aᴷ`, `λ_eff = λ(1 - P_K)`, `Wq = Lq / λ_eff` | Exact finite-capacity |
+| **M/M/s/K** | `P_n = (aⁿ/n!)P₀` (`n < s`), `(aˢ/s!)(a/s)ⁿ⁻ˢ P₀` (`s ≤ n ≤ K`) | Exact finite-capacity |
+| **M/M/∞** | `Lq = 0`, `Wq = 0`, `L = λ/μ`, `W = 1/μ`, `P(n) = e⁻ᵃ aⁿ/n!` | Exact infinite-server |
+| **M/M/1 Priority** | `Wq_k = W₀ / [(1 - σ_{k-1})(1 - σ_k)]`, `W₀ = Σ(λ_j/μ_j²)` *(Cobham NP)* | Exact non-preemptive |
 
 ---
 
@@ -194,6 +207,7 @@ To run any C# program, your computer needs the free **.NET SDK** from Microsoft.
 
 ```
 fuelq-queue-simulator/
+├── .github/workflows/             # CI workflow to build standalone single-file FuelQ.exe
 ├── Assets/                        # Visual assets (app icon, logo, UI screenshots)
 │   ├── AppIcon.ico
 │   ├── AppLogo.jpg
@@ -225,11 +239,11 @@ The calculation and simulation logic has an automated verification suite that ne
 dotnet run --project Tests/FuelQ.Tests
 ```
 
-It prints `PASS` / `FAIL` for each check and ends with a summary (exit code 0 means everything passed). The checks cover:
+It prints `PASS` / `FAIL` for each check and ends with a summary (**101 checks**, exit code 0 means everything passed). The checks cover:
 
-* the analytical formulas against known textbook values;
-* the simulator against queueing theory, including queue lengths, the Q(t) timeline and Little's Law;
-* the inverse-transform samplers and the χ² test;
+* all 12 analytical formulas (including `M/M/1/K`, `M/M/s/K`, `M/M/∞`, and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
+* the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, `M/D/1`, finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;
+* inverse-transform samplers, flexible CSV ingestion (14-column and minimal CSVs), IQR outliers, and Inter-Arrival / Service Time χ² goodness-of-fit tests;
 * the numbers quoted on the Audit page, which must match what the code actually computes.
 
 ---

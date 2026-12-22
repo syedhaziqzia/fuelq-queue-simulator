@@ -151,7 +151,7 @@
                     Background="{StaticResource CardSurface}"
                     Padding="16,12">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="χ²  Chi-Square Test Report"
                                    Style="{StaticResource CardTitle}"/>
                         <Border Background="#131210" BorderBrush="{StaticResource CardBorder}"
@@ -160,6 +160,26 @@
                                        Foreground="{StaticResource TextSecondary}"/>
                         </Border>
                     </StackPanel>
+
+                    <!-- Target Variable & Candidate Distribution Selectors -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="CbChiTarget" Grid.Column="0" FontSize="11.5" Padding="6,4,2,4" SelectionChanged="ChiConfig_Changed">
+                            <ComboBoxItem Content="Inter-Arrival Time" IsSelected="True"/>
+                            <ComboBoxItem Content="Service Time"/>
+                        </ComboBox>
+                        <ComboBox x:Name="CbChiDist" Grid.Column="2" FontSize="11.5" Padding="6,4,2,4" SelectionChanged="ChiConfig_Changed">
+                            <ComboBoxItem Content="Exponential" IsSelected="True"/>
+                            <ComboBoxItem Content="Normal"/>
+                            <ComboBoxItem Content="Uniform"/>
+                            <ComboBoxItem Content="Gamma (Erlang)"/>
+                        </ComboBox>
+                    </Grid>
+
                     <TextBlock x:Name="ChiHypothesisLabel"
                                Text="Tested Null Hypothesis: Exponential"
                                Foreground="{StaticResource TextSecondary}" FontSize="11"
@@ -183,7 +203,7 @@
                                        Foreground="{StaticResource TextSecondary}"/>
                             <TextBlock x:Name="ChiDf" Text="—" Style="{StaticResource MeterValue}"
                                        Foreground="{StaticResource AccentCyanBrush}"/>
-                            <TextBlock Text="k - 1 - p(=1)" FontSize="9"
+                            <TextBlock x:Name="ChiDfHint" Text="k - 1 - p(=1)" FontSize="9"
                                        Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Margin="6,0,0,0">

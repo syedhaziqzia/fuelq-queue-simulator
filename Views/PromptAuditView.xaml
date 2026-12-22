@@ -451,7 +451,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- Assumption 4: FCFS + Infinite Queue -->
+            <!-- Assumption 4: Queue Discipline & Capacity -->
             <Border Background="{StaticResource CardSurface}"
                     BorderBrush="{StaticResource CardBorder}"
                     BorderThickness="1" CornerRadius="10"
@@ -461,16 +461,16 @@
                         <Border Background="{StaticResource AccentBlueBrush}" CornerRadius="5" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
                             <TextBlock Text="A4" FontSize="10" FontWeight="Bold" Foreground="White"/>
                         </Border>
-                        <TextBlock Text="Assumption: FCFS Queuing + Infinite Queue Capacity"
+                        <TextBlock Text="Queue Discipline &amp; Finite Capacity (FCFS, Priority, and Capacity K)"
                                    Style="{StaticResource CardTitle}"/>
-                        <Border Background="#2B1412" BorderBrush="{StaticResource StatusRedBorder}"
+                        <Border Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}"
                                 BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Known Limitation" FontSize="9" Foreground="{StaticResource StatusRedText}" FontWeight="Bold"/>
+                            <TextBlock Text="✓ Extended Support" FontSize="9" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondary}" LineHeight="18">
-                        <Run Text="All M/M/c, M/G/1, and DES models assume First-Come-First-Served discipline and infinite queue capacity.&#10;&#10;"/>
-                        <Run Text="Reality: the physical forecourt has limited space before vehicles spill onto the road, and drivers who see a long queue may leave. The models do not capture this, so very long queues predicted at high utilization would not fully occur in practice. The DES Q(t) chart shows how often long queues build up."/>
+                        <Run Text="The Shell Maskan forecourt baseline (ForecourtSimulator) and classical M/M/c, M/G/1, and G/G/s models use FCFS discipline with infinite queue capacity.&#10;&#10;"/>
+                        <Run Text="Extended Capabilities: The Queue Calculator now includes finite-capacity M/M/1/K and M/M/s/K (with blocking probability P_K and effective arrival rate λ_eff), M/M/∞, M/D/1, M/Ek/1, and non-preemptive Cobham Priority M/M/1. The general DES Simulator supports Non-Preemptive and Preemptive-Resume priority classes (sampled via R_prio) as well as optional system capacity K with balked/blocked vehicle tracking."/>
                     </TextBlock>
                 </StackPanel>
             </Border>

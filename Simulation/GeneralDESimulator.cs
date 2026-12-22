@@ -7,10 +7,11 @@ using FuelQ.Models;
 namespace FuelQ.Simulation;
 
 /// <summary>
-/// Simulation-table engine for an s-server FCFS queue (multi-server Lindley recursion):
-/// each vehicle, in arrival order, takes the pump that frees up earliest.
-/// Every interarrival and service time is produced by inverse transform from the
-/// random number shown in the table, so each row can be reproduced by hand.
+/// Simulation-table and event-driven DES engine for an s-server queue.
+/// - Infinite-capacity FCFS uses the exact multi-server Lindley recursion so every
+///   inverse-transform row and hand calculation stays unchanged.
+/// - Priority (Non-Preemptive / Preemptive-Resume) and finite-capacity (K) runs use
+///   an event-driven engine with inverse-transform priority sampling (R_prio).
 /// </summary>
 public static class GeneralDESimulator
 {
@@ -19,17 +20,23 @@ public static class GeneralDESimulator
 
     public static DESSimulationResult Run(DESSimConfig cfg)
     {
+        if (cfg.Discipline != QueueDiscipline.FCFS || cfg.MaxQueueCapacity > 0)
+            return RunEventDriven(cfg);
+
+        return RunFcfsInfinite(cfg);
+    }
+
+    /// <summary>
+    /// Existing FCFS infinite-capacity code path kept intact for exact reproducibility.
+    /// </summary>
+    private static DESSimulationResult RunFcfsInfinite(DESSimConfig cfg)
+    {
         var rng = new Random(cfg.RandomSeed);
         int numServers = Math.Max(1, cfg.NumServers);
         int maxCustomers = Math.Max(1, cfg.CustomerLimit);
         double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
 
-        string timeUnitStr = cfg.TimeUnit switch
-        {
-            TimeUnitType.Seconds => "sec",
-            TimeUnitType.Hours => "hr",
-            _ => "min"
-        };
+        string timeUnitStr = FormatTimeUnit(cfg.TimeUnit);
 
         // Server states: when each server is free next
         double[] serverFreeAt = new double[numServers];
@@ -144,7 +151,9 @@ public static class GeneralDESimulator
         var hourlyRows = GenerateHourlySummary(customerRows, numServers, timeUnitStr);
 
         // Theoretical Comparison
-        var compRows = GenerateTheoreticalComparison(cfg, avgIat, avgSvc, avgWq, avgW, simLq, simL, avgUtil, timeUnitStr);
+        var compRows = GenerateTheoreticalComparison(
+            cfg, avgIat, avgSvc, avgWq, avgW, simLq, simL, avgUtil, throughput,
+            totalServed, 0, null, timeUnitStr);
 
         // Waiting Time Distribution
         var waitDist = GenerateWaitDistribution(customerRows);
@@ -169,9 +178,421 @@ public static class GeneralDESimulator
             TotalSimTime: totalSimTime,
             TimeUnitStr: timeUnitStr,
             StoppedByDurationCap: stoppedByDurationCap,
-            CustomerLimit: maxCustomers
+            CustomerLimit: maxCustomers,
+            BalkedCount: 0,
+            PriorityKpis: null,
+            Discipline: QueueDiscipline.FCFS
         );
     }
+
+    private sealed class ActiveJob
+    {
+        public int CustomerNumber;
+        public double ArrivalRandom;
+        public double InterarrivalTime;
+        public double ArrivalTime;
+        public double ServiceRandom;
+        public double ServiceTime;
+        public double RemainingService;
+        public double PriorityRandom;
+        public int Priority;
+        public string PriorityLabel = string.Empty;
+        public int PreemptedCount;
+        public int QueueLengthOnArrival;
+        public bool HasStarted;
+        public double FirstServiceBegin;
+        public int AssignedServer;
+        public double IdleTimeOfServer;
+    }
+
+    private struct ServerSlot
+    {
+        public ActiveJob? Current;
+        public double CurrentStartTime;
+        public double DepartureTime;
+        public double LastFreeTime;
+        public double BusyDuration;
+    }
+
+    private readonly record struct QueueKey(int Priority, long Rank) : IComparable<QueueKey>
+    {
+        public int CompareTo(QueueKey other)
+        {
+            int p = Priority.CompareTo(other.Priority);
+            return p != 0 ? p : Rank.CompareTo(other.Rank);
+        }
+    }
+
+    /// <summary>
+    /// Event-driven DES supporting Non-Preemptive Priority, Preemptive-Resume Priority,
+    /// and finite system capacity K (balking / blocking).
+    /// </summary>
+    private static DESSimulationResult RunEventDriven(DESSimConfig cfg)
+    {
+        var rng = new Random(cfg.RandomSeed);
+        int numServers = Math.Max(1, cfg.NumServers);
+        int maxCustomers = Math.Max(1, cfg.CustomerLimit);
+        double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
+        int effectiveK = cfg.MaxQueueCapacity > 0 ? Math.Max(numServers, cfg.MaxQueueCapacity) : 0;
+        bool isPriority = cfg.Discipline != QueueDiscipline.FCFS;
+        bool isPreemptive = cfg.Discipline == QueueDiscipline.PriorityPreemptiveResume;
+
+        string timeUnitStr = FormatTimeUnit(cfg.TimeUnit);
+        var prioClasses = NormalizePriorityClasses(cfg.PriorityClasses);
+
+        IDistribution? arrDistInst = BuildDistInstance(cfg.ArrivalDist);
+        IDistribution? svcDistInst = BuildDistInstance(cfg.ServiceDist);
+
+        var servers = new ServerSlot[numServers];
+        for (int s = 0; s < numServers; s++)
+            servers[s].DepartureTime = double.PositiveInfinity;
+
+        var waitingQueue = new PriorityQueue<ActiveJob, QueueKey>();
+        var queueChanges = new List<(double Time, int Delta)>();
+        var customerRows = new List<CustomerEventRow>(Math.Min(maxCustomers, 100_000));
+
+        int busyServerCount = 0;
+        int balkedCount = 0;
+        int totalArrivals = 0;
+        double sumIatAllArrivals = 0;
+        long arrivalSeq = 0;
+        long preemptSeq = 0;
+        bool stoppedByDurationCap = false;
+
+        // Lazy arrival generator
+        int nextCustNum = 1;
+        double currentArrivalClock = 0.0;
+        ActiveJob? nextArrival = GenerateNextArrival();
+
+        ActiveJob? GenerateNextArrival()
+        {
+            if (nextCustNum > maxCustomers) return null;
+
+            double rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+            double iat = SampleDist(cfg.ArrivalDist, rArr, arrDistInst);
+            currentArrivalClock += iat;
+
+            if (currentArrivalClock > maxDuration)
+            {
+                stoppedByDurationCap = true;
+                return null;
+            }
+
+            double rSvc = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+            double svc = SampleDist(cfg.ServiceDist, rSvc, svcDistInst);
+
+            double rPrio = 0.0;
+            int prio = 1;
+            string prioLabel = "FCFS";
+            if (isPriority)
+            {
+                rPrio = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+                (prio, prioLabel) = SamplePriority(rPrio, prioClasses);
+            }
+
+            return new ActiveJob
+            {
+                CustomerNumber = nextCustNum++,
+                ArrivalRandom = rArr,
+                InterarrivalTime = iat,
+                ArrivalTime = currentArrivalClock,
+                ServiceRandom = rSvc,
+                ServiceTime = svc,
+                RemainingService = svc,
+                PriorityRandom = rPrio,
+                Priority = prio,
+                PriorityLabel = prioLabel
+            };
+        }
+
+        while (nextArrival != null || busyServerCount > 0)
+        {
+            // Find earliest departure among busy servers
+            int nextDepServer = -1;
+            double nextDepTime = double.PositiveInfinity;
+            for (int s = 0; s < numServers; s++)
+            {
+                if (servers[s].Current != null && servers[s].DepartureTime < nextDepTime)
+                {
+                    nextDepTime = servers[s].DepartureTime;
+                    nextDepServer = s;
+                }
+            }
+
+            double nextArrTime = nextArrival?.ArrivalTime ?? double.PositiveInfinity;
+
+            // Process departure first on exact timestamp tie
+            if (nextDepServer >= 0 && nextDepTime <= nextArrTime)
+            {
+                double t = nextDepTime;
+                var job = servers[nextDepServer].Current!;
+                double elapsed = Math.Max(0.0, t - servers[nextDepServer].CurrentStartTime);
+                servers[nextDepServer].BusyDuration += elapsed;
+                job.RemainingService = 0.0;
+
+                double timeInSystem = Math.Max(job.ServiceTime, t - job.ArrivalTime);
+                double waitInQueue = Math.Max(0.0, timeInSystem - job.ServiceTime);
+
+                customerRows.Add(new CustomerEventRow
+                {
+                    CustomerNumber = job.CustomerNumber,
+                    ArrivalRandom = job.ArrivalRandom,
+                    InterarrivalTime = Math.Round(job.InterarrivalTime, 4),
+                    ArrivalTime = Math.Round(job.ArrivalTime, 4),
+                    ServiceRandom = job.ServiceRandom,
+                    ServiceTime = Math.Round(job.ServiceTime, 4),
+                    PriorityRandom = job.PriorityRandom,
+                    Priority = job.Priority,
+                    PriorityLabel = job.PriorityLabel,
+                    PreemptedCount = job.PreemptedCount,
+                    TimeServiceBegins = Math.Round(job.FirstServiceBegin, 4),
+                    TimeServiceEnds = Math.Round(t, 4),
+                    WaitingTime = Math.Round(waitInQueue, 4),
+                    TimeInSystem = Math.Round(timeInSystem, 4),
+                    QueueLengthOnArrival = job.QueueLengthOnArrival,
+                    AssignedServer = job.AssignedServer,
+                    IdleTimeOfServer = Math.Round(job.IdleTimeOfServer, 4)
+                });
+
+                servers[nextDepServer].Current = null;
+                servers[nextDepServer].DepartureTime = double.PositiveInfinity;
+                servers[nextDepServer].LastFreeTime = t;
+                busyServerCount--;
+
+                // Dispatch next waiting customer if any
+                if (waitingQueue.Count > 0)
+                {
+                    var nextJob = waitingQueue.Dequeue();
+                    queueChanges.Add((t, -1));
+
+                    if (!nextJob.HasStarted)
+                    {
+                        nextJob.HasStarted = true;
+                        nextJob.FirstServiceBegin = t;
+                        nextJob.AssignedServer = nextDepServer + 1;
+                        nextJob.IdleTimeOfServer = 0.0;
+                    }
+
+                    servers[nextDepServer].Current = nextJob;
+                    servers[nextDepServer].CurrentStartTime = t;
+                    servers[nextDepServer].DepartureTime = t + nextJob.RemainingService;
+                    busyServerCount++;
+                }
+            }
+            else if (nextArrival != null)
+            {
+                var job = nextArrival;
+                nextArrival = GenerateNextArrival();
+                double t = job.ArrivalTime;
+
+                totalArrivals++;
+                sumIatAllArrivals += job.InterarrivalTime;
+
+                int inSystem = busyServerCount + waitingQueue.Count;
+                if (effectiveK > 0 && inSystem >= effectiveK)
+                {
+                    balkedCount++;
+                    continue;
+                }
+
+                job.QueueLengthOnArrival = waitingQueue.Count;
+
+                // Find free server (earliest LastFreeTime, lowest index on tie)
+                int freeServer = -1;
+                double earliestFree = double.PositiveInfinity;
+                for (int s = 0; s < numServers; s++)
+                {
+                    if (servers[s].Current == null && servers[s].LastFreeTime < earliestFree)
+                    {
+                        earliestFree = servers[s].LastFreeTime;
+                        freeServer = s;
+                    }
+                }
+
+                if (freeServer >= 0)
+                {
+                    job.HasStarted = true;
+                    job.FirstServiceBegin = t;
+                    job.AssignedServer = freeServer + 1;
+                    job.IdleTimeOfServer = Math.Max(0.0, t - servers[freeServer].LastFreeTime);
+
+                    servers[freeServer].Current = job;
+                    servers[freeServer].CurrentStartTime = t;
+                    servers[freeServer].DepartureTime = t + job.RemainingService;
+                    busyServerCount++;
+                }
+                else if (isPreemptive)
+                {
+                    // Find lowest-priority running customer strictly lower than job.Priority
+                    // Tie-break: most recently started (largest CurrentStartTime)
+                    int victimServer = -1;
+                    int worstPriority = job.Priority;
+                    double latestStart = double.NegativeInfinity;
+
+                    for (int s = 0; s < numServers; s++)
+                    {
+                        var running = servers[s].Current!;
+                        if (running.Priority > worstPriority ||
+                            (running.Priority == worstPriority && running.Priority > job.Priority && servers[s].CurrentStartTime >= latestStart))
+                        {
+                            worstPriority = running.Priority;
+                            latestStart = servers[s].CurrentStartTime;
+                            victimServer = s;
+                        }
+                    }
+
+                    if (victimServer >= 0)
+                    {
+                        var victim = servers[victimServer].Current!;
+                        double elapsed = Math.Max(0.0, t - servers[victimServer].CurrentStartTime);
+                        victim.RemainingService = Math.Max(0.0, victim.RemainingService - elapsed);
+                        servers[victimServer].BusyDuration += elapsed;
+                        victim.PreemptedCount++;
+
+                        // Re-queue victim at the front of its priority class
+                        waitingQueue.Enqueue(victim, new QueueKey(victim.Priority, --preemptSeq));
+                        queueChanges.Add((t, +1));
+
+                        // Start arriving higher-priority job immediately
+                        job.HasStarted = true;
+                        job.FirstServiceBegin = t;
+                        job.AssignedServer = victimServer + 1;
+                        job.IdleTimeOfServer = 0.0;
+
+                        servers[victimServer].Current = job;
+                        servers[victimServer].CurrentStartTime = t;
+                        servers[victimServer].DepartureTime = t + job.RemainingService;
+                    }
+                    else
+                    {
+                        waitingQueue.Enqueue(job, new QueueKey(job.Priority, ++arrivalSeq));
+                        queueChanges.Add((t, +1));
+                    }
+                }
+                else
+                {
+                    waitingQueue.Enqueue(job, new QueueKey(job.Priority, ++arrivalSeq));
+                    queueChanges.Add((t, +1));
+                }
+            }
+        }
+
+        // Order rows by CustomerNumber for tabular readability
+        customerRows.Sort((a, b) => a.CustomerNumber.CompareTo(b.CustomerNumber));
+
+        int totalServed = customerRows.Count;
+        double totalSimTime = totalServed > 0 ? customerRows.Max(c => c.TimeServiceEnds) : Math.Max(1.0, currentArrivalClock);
+        if (totalSimTime <= 0) totalSimTime = 1.0;
+
+        var (timeline, queueArea) = BuildQueueTimeline(queueChanges);
+        int maxQLen = timeline.Max(t => t.QLen);
+
+        double avgIat = totalArrivals > 0 ? sumIatAllArrivals / totalArrivals : 0;
+        double avgSvc = totalServed > 0 ? customerRows.Average(c => c.ServiceTime) : 0;
+        double avgWq  = totalServed > 0 ? customerRows.Average(c => c.WaitingTime) : 0;
+        double avgW   = totalServed > 0 ? customerRows.Average(c => c.TimeInSystem) : 0;
+        double maxWq  = totalServed > 0 ? customerRows.Max(c => c.WaitingTime) : 0;
+
+        double totalBusy = 0;
+        for (int s = 0; s < numServers; s++) totalBusy += servers[s].BusyDuration;
+
+        double simLq = queueArea / totalSimTime;
+        double simL  = (queueArea + totalBusy) / totalSimTime;
+
+        double avgUtil = Math.Min(1.0, totalBusy / (numServers * totalSimTime));
+        double throughput = totalSimTime > 0 ? totalServed / totalSimTime : 0;
+
+        var priorityKpis = isPriority ? BuildPriorityKpis(customerRows, prioClasses) : null;
+        var hourlyRows = GenerateHourlySummary(customerRows, numServers, timeUnitStr);
+        var compRows = GenerateTheoreticalComparison(
+            cfg, avgIat, avgSvc, avgWq, avgW, simLq, simL, avgUtil, throughput,
+            totalServed, balkedCount, priorityKpis, timeUnitStr);
+        var waitDist = GenerateWaitDistribution(customerRows);
+
+        return new DESSimulationResult(
+            CustomerRows: customerRows,
+            HourlyRows: hourlyRows,
+            ComparisonRows: compRows,
+            QueueTimeline: timeline,
+            WaitDistribution: waitDist,
+            AvgInterarrivalTime: avgIat,
+            AvgServiceTime: avgSvc,
+            AvgWaitingTime: avgWq,
+            AvgSystemTime: avgW,
+            AvgQueueLength: simLq,
+            AvgSystemLength: simL,
+            MaxQueueLength: maxQLen,
+            MaxWaitingTime: maxWq,
+            ServerUtilization: avgUtil,
+            Throughput: throughput,
+            TotalCustomersServed: totalServed,
+            TotalSimTime: totalSimTime,
+            TimeUnitStr: timeUnitStr,
+            StoppedByDurationCap: stoppedByDurationCap,
+            CustomerLimit: maxCustomers,
+            BalkedCount: balkedCount,
+            PriorityKpis: priorityKpis,
+            Discipline: cfg.Discipline
+        );
+    }
+
+    private static List<PriorityClassConfig> NormalizePriorityClasses(List<PriorityClassConfig>? classes)
+    {
+        var source = (classes == null || classes.Count == 0)
+            ? DESSimConfig.DefaultPriorityClasses
+            : classes;
+
+        var valid = source.Where(c => c.Probability > 0).OrderBy(c => c.Priority).ToList();
+        if (valid.Count == 0)
+            valid = DESSimConfig.DefaultPriorityClasses;
+
+        double sum = valid.Sum(c => c.Probability);
+        return valid.Select(c => c with { Probability = c.Probability / sum }).ToList();
+    }
+
+    private static (int Priority, string Label) SamplePriority(double rPrio, List<PriorityClassConfig> classes)
+    {
+        double cum = 0.0;
+        for (int i = 0; i < classes.Count; i++)
+        {
+            cum += classes[i].Probability;
+            if (rPrio <= cum || i == classes.Count - 1)
+                return (classes[i].Priority, $"P{classes[i].Priority} · {classes[i].Name}");
+        }
+        var last = classes[^1];
+        return (last.Priority, $"P{last.Priority} · {last.Name}");
+    }
+
+    private static List<PriorityKpiRow> BuildPriorityKpis(
+        List<CustomerEventRow> rows, List<PriorityClassConfig> classes)
+    {
+        int total = rows.Count;
+        var result = new List<PriorityKpiRow>(classes.Count);
+        foreach (var cls in classes)
+        {
+            var group = rows.Where(r => r.Priority == cls.Priority).ToList();
+            int count = group.Count;
+            result.Add(new PriorityKpiRow
+            {
+                Priority = cls.Priority,
+                ClassName = $"P{cls.Priority} · {cls.Name}",
+                Count = count,
+                SharePct = total > 0 ? Math.Round((double)count / total * 100.0, 1) : 0,
+                AvgWq = count > 0 ? Math.Round(group.Average(r => r.WaitingTime), 4) : 0,
+                AvgW = count > 0 ? Math.Round(group.Average(r => r.TimeInSystem), 4) : 0,
+                MaxWq = count > 0 ? Math.Round(group.Max(r => r.WaitingTime), 4) : 0,
+                PreemptedCount = group.Sum(r => r.PreemptedCount)
+            });
+        }
+        return result;
+    }
+
+    private static string FormatTimeUnit(TimeUnitType unit) => unit switch
+    {
+        TimeUnitType.Seconds => "sec",
+        TimeUnitType.Hours => "hr",
+        _ => "min"
+    };
 
     /// <summary>
     /// Sorts the +1/−1 queue changes by time and expands them into step-function points
@@ -217,6 +638,9 @@ public static class GeneralDESimulator
             case DistType.Gamma:
                 return ((GammaDistribution)distInstance!).Quantile(u);
 
+            case DistType.Deterministic:
+                return dist.Param1 > 0 ? dist.Param1 : 1.0;
+
             default:
                 return 1.0;
         }
@@ -261,6 +685,11 @@ public static class GeneralDESimulator
                 double k = dist.Param1 > 0 ? dist.Param1 : 2.0;
                 double theta = dist.Param2 > 0 ? dist.Param2 : 1.0;
                 return (k * theta, k * theta * theta);
+            }
+            case DistType.Deterministic:
+            {
+                double d = dist.Param1 > 0 ? dist.Param1 : 1.0;
+                return (d, 0.0);
             }
             default: // Normal
             {
@@ -335,7 +764,8 @@ public static class GeneralDESimulator
 
     private static List<TheoreticalComparisonRow> GenerateTheoreticalComparison(
         DESSimConfig cfg, double avgIat, double avgSvc, double simWq, double simW,
-        double simLq, double simL, double simRho, string unit)
+        double simLq, double simL, double simRho, double simThroughput,
+        int totalServed, int balkedCount, List<PriorityKpiRow>? prioKpis, string unit)
     {
         var list = new List<TheoreticalComparisonRow>();
 
@@ -344,9 +774,42 @@ public static class GeneralDESimulator
         double theoLambda = arrMean > 0 ? 1.0 / arrMean : 1.0;
         double theoMu     = svcMean > 0 ? 1.0 / svcMean : 1.0;
 
-        // Calculate theoretical model
-        QueueMetrics? theo;
-        if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
+        QueueMetrics? theo = null;
+        PriorityQueueMetrics? prioTheo = null;
+        bool isFiniteK = cfg.MaxQueueCapacity > 0;
+        int effectiveK = isFiniteK ? Math.Max(cfg.NumServers, cfg.MaxQueueCapacity) : 0;
+
+        // Match exact analytical model where available
+        if (isFiniteK && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
+        {
+            if (cfg.NumServers == 1)
+                (theo, _) = MM1KCalculator.Calculate(theoLambda, theoMu, effectiveK);
+            else
+                (theo, _) = MMsKCalculator.Calculate(theoLambda, theoMu, cfg.NumServers, effectiveK);
+        }
+        else if (cfg.Discipline == QueueDiscipline.PriorityNonPreemptive
+                 && cfg.NumServers == 1
+                 && cfg.ArrivalDist.Type == DistType.Exponential
+                 && cfg.ServiceDist.Type == DistType.Exponential
+                 && !isFiniteK)
+        {
+            var classes = NormalizePriorityClasses(cfg.PriorityClasses)
+                .Select(c => (c.Priority, c.Name, c.Probability))
+                .ToList();
+            (prioTheo, _) = MM1PriorityCalculator.Calculate(theoLambda, theoMu, classes);
+            theo = prioTheo?.Overall;
+        }
+        else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Deterministic)
+        {
+            (theo, _) = MD1Calculator.Calculate(theoLambda, svcMean);
+        }
+        else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Gamma
+                 && cfg.ServiceDist.Param1 >= 1.0 && Math.Abs(cfg.ServiceDist.Param1 - Math.Round(cfg.ServiceDist.Param1)) < 1e-9)
+        {
+            int k = (int)Math.Round(cfg.ServiceDist.Param1);
+            (theo, _) = MEk1Calculator.Calculate(theoLambda, svcMean, k);
+        }
+        else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
             (theo, _) = MM1Calculator.Calculate(theoLambda, theoMu);
         else if (cfg.NumServers > 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
             (theo, _) = MMsCalculator.Calculate(theoLambda, theoMu, cfg.NumServers);
@@ -367,15 +830,37 @@ public static class GeneralDESimulator
 
         if (theo != null)
         {
-            AddComp(list, "Server Utilization", "ρ", $"{simRho * 100:F1}%", $"{theo.Rho * 100:F1}%", simRho, theo.Rho);
+            if (isFiniteK && theo.CapacityK > 0)
+            {
+                int totalArr = totalServed + balkedCount;
+                double simPk = totalArr > 0 ? (double)balkedCount / totalArr : 0;
+                AddComp(list, $"Blocking Prob (K={theo.CapacityK})", "P_K", $"{simPk * 100:F2}%", $"{theo.BlockingProbability * 100:F2}%", simPk, theo.BlockingProbability);
+                AddComp(list, "Effective Arrival Rate", "λ_eff", $"{simThroughput:F4} /{unit}", $"{theo.EffectiveLambda:F4} /{unit}", simThroughput, theo.EffectiveLambda);
+            }
+
+            AddComp(list, $"Server Utilization ({theo.ModelName})", "ρ", $"{simRho * 100:F1}%", $"{theo.Rho * 100:F1}%", simRho, theo.Rho);
             AddComp(list, "Avg Waiting Time in Queue", "Wq", $"{simWq:F4} {unit}", $"{theo.Wq:F4} {unit}", simWq, theo.Wq);
             AddComp(list, "Avg Time in System", "W", $"{simW:F4} {unit}", $"{theo.W:F4} {unit}", simW, theo.W);
             AddComp(list, "Avg Queue Length (time avg)", "Lq", $"{simLq:F4} veh", $"{theo.Lq:F4} veh", simLq, theo.Lq);
             AddComp(list, "Avg System Length (time avg)", "L", $"{simL:F4} veh", $"{theo.L:F4} veh", simL, theo.L);
+
+            if (prioTheo != null && prioKpis != null)
+            {
+                foreach (var clsTheo in prioTheo.Classes)
+                {
+                    var clsSim = prioKpis.FirstOrDefault(p => p.Priority == clsTheo.Priority);
+                    if (clsSim != null)
+                    {
+                        AddComp(list, $"Priority {clsTheo.Priority} Avg Wait ({clsTheo.Name})", $"Wq(P{clsTheo.Priority})",
+                            $"{clsSim.AvgWq:F4} {unit}", $"{clsTheo.Wq:F4} {unit}", clsSim.AvgWq, clsTheo.Wq);
+                    }
+                }
+            }
         }
 
-        // Little's Law check: measured time-average L against λ·W from the per-vehicle times
-        double littleL = simLambda * simW;
+        // Little's Law check: measured time-average L against λ_eff·W
+        double effRateForLittle = isFiniteK ? simThroughput : simLambda;
+        double littleL = effRateForLittle * simW;
         AddComp(list, "Little's Law check (L vs λ·W)", "L = λW", $"{simL:F4} veh", $"{littleL:F4} veh (λ·W)", simL, littleL);
 
         return list;

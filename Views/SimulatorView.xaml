@@ -9,12 +9,12 @@
 
             <!-- ══ PAGE HEADER ══ -->
             <TextBlock Text="Discrete Event Simulator" Style="{StaticResource PageTitle}" Margin="0,0,0,4"/>
-            <TextBlock Text="Instead of a formula, send thousands of random vehicles through the pumps one at a time and measure what happens."
-                       Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16"/>
+            <TextBlock Text="Instead of a formula, send thousands of random vehicles through the pumps one at a time and measure what happens — with optional priority classes and finite capacity."
+                       Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
 
-            <controls:StepGuide Steps="Set the scene :: Number of pumps, how often vehicles arrive and how long fueling takes.|Run it :: Each vehicle gets a random arrival gap and fueling time, then takes the first free pump.|Compare :: The table checks the simulation against theory. Small differences are normal randomness."/>
+            <controls:StepGuide Steps="Set the scene :: Number of pumps, discipline (FCFS or Priority), capacity K, and arrival/service distributions.|Run it :: Each vehicle gets inverse-transform random draws (R_A, R_S, R_prio) and enters the event loop.|Compare :: The table checks the simulation against theory (M/M/s, M/D/1, M/Ek/1, M/M/s/K, Priority M/M/1)."/>
 
-            <!-- ══ CONFIGURATION ACCORDION / CARDS ══ -->
+            <!-- ══ CONFIGURATION CARDS ══ -->
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -47,7 +47,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Margin="0,0,0,12">
+                        <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="12"/>
@@ -63,10 +63,22 @@
                             </StackPanel>
                         </Grid>
 
-                        <StackPanel Margin="0,0,0,14">
-                            <TextBlock Text="RANDOM SEED (REPRODUCIBILITY)" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="TbSimSeed" Text="42"/>
-                        </StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="RANDOM SEED (REPRODUCIBILITY)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimSeed" Text="42"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="MAX SYSTEM CAPACITY (K, 0 = ∞)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimCapacityK" Text="0"/>
+                                <TextBlock Text="0 = infinite; K ≥ s blocks arrivals when full" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
 
                         <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
 
@@ -76,6 +88,8 @@
                             <ComboBoxItem Content="Exponential (Poisson Arrivals)" IsSelected="True"/>
                             <ComboBoxItem Content="Uniform [a, b]"/>
                             <ComboBoxItem Content="Normal (Gaussian)"/>
+                            <ComboBoxItem Content="Gamma (Erlang-k Shape/Scale)"/>
+                            <ComboBoxItem Content="Deterministic (Constant D)"/>
                         </ComboBox>
 
                         <StackPanel x:Name="PanelSimArrExp" Margin="0,0,0,4">
@@ -116,18 +130,41 @@
                                 <TextBlock Text="Negative draws are clipped to 0; keep σ ≤ mean/3 so theory matches" TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
+
+                        <Grid x:Name="PanelSimArrGamma" Visibility="Collapsed" Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="SHAPE (k)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimArrGammaShape" Text="2.0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="SCALE (θ)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimArrGammaScale" Text="1.5"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="PanelSimArrDet" Visibility="Collapsed" Margin="0,0,0,4">
+                            <TextBlock Text="CONSTANT INTERARRIVAL TIME (D)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="TbSimArrDetVal" Text="3.0"/>
+                            <TextBlock Text="Zero variance (Ca = 0); λ = 1 ÷ D" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- Right Card: Service Distribution & Action -->
+                <!-- Right Card: Service Distribution, Priority Discipline & Action -->
                 <Border Grid.Column="2" Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,16">
                     <StackPanel>
                         <TextBlock Text="03  SERVICE DISTRIBUTION" Style="{StaticResource SectionLabel}"/>
-                        <ComboBox x:Name="CbSimSvcDist" SelectionChanged="SimSvcDist_Changed" Margin="0,0,0,12">
+                        <ComboBox x:Name="CbSimSvcDist" SelectionChanged="SimSvcDist_Changed" Margin="0,0,0,10">
                             <ComboBoxItem Content="Exponential (Markovian Service)" IsSelected="True"/>
                             <ComboBoxItem Content="Normal (Gaussian Duration)"/>
                             <ComboBoxItem Content="Gamma (Erlang Shape/Scale)"/>
                             <ComboBoxItem Content="Uniform [a, b]"/>
+                            <ComboBoxItem Content="Deterministic (Constant D)"/>
                         </ComboBox>
 
                         <StackPanel x:Name="PanelSimSvcExp" Margin="0,0,0,8">
@@ -185,7 +222,77 @@
                             </StackPanel>
                         </Grid>
 
-                        <Separator Background="{StaticResource CardBorder}" Margin="0,8,0,16"/>
+                        <StackPanel x:Name="PanelSimSvcDet" Visibility="Collapsed" Margin="0,0,0,8">
+                            <TextBlock Text="CONSTANT SERVICE DURATION (D)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="TbSimSvcDetVal" Text="2.0"/>
+                            <TextBlock Text="Zero variance (Cs = 0); matches M/D/1 with Poisson arrivals" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Separator Background="{StaticResource CardBorder}" Margin="0,4,0,10"/>
+
+                        <!-- Queue Discipline & Priority Classes -->
+                        <TextBlock Text="04  QUEUE DISCIPLINE &amp; PRIORITY" Style="{StaticResource SectionLabel}"/>
+                        <ComboBox x:Name="CbQueueDiscipline" SelectionChanged="QueueDiscipline_Changed" Margin="0,0,0,8">
+                            <ComboBoxItem Content="FCFS (Without Priority)" IsSelected="True"/>
+                            <ComboBoxItem Content="Priority — Non-Preemptive (Head-of-Line)"/>
+                            <ComboBoxItem Content="Priority — Preemptive-Resume"/>
+                        </ComboBox>
+
+                        <StackPanel x:Name="PanelPriorityConfig" Visibility="Collapsed" Margin="0,2,0,8">
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton x:Name="RbPrio3Classes" Content="3 Classes" IsChecked="True" Checked="PrioClassCount_Changed"/>
+                                    <RadioButton x:Name="RbPrio2Classes" Content="2 Classes" Checked="PrioClassCount_Changed"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtPrioProbSum" Grid.Column="1" Text="Sum: 100%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StatusGreenText}" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <!-- Class 1 -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="68"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="P1" FontWeight="Bold" Foreground="{StaticResource AccentRed}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="TbPrio1Name" Grid.Column="1" Text="Emergency / Ambulance" FontSize="12.5"/>
+                                <TextBox x:Name="TbPrio1Prob" Grid.Column="3" Text="15" FontSize="12.5" TextChanged="PrioProb_Changed"/>
+                            </Grid>
+
+                            <!-- Class 2 -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="68"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="P2" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="TbPrio2Name" Grid.Column="1" Text="Fleet / VIP" FontSize="12.5"/>
+                                <TextBox x:Name="TbPrio2Prob" Grid.Column="3" Text="25" FontSize="12.5" TextChanged="PrioProb_Changed"/>
+                            </Grid>
+
+                            <!-- Class 3 -->
+                            <Grid x:Name="RowPrio3" Margin="0,0,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="68"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="P3" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="TbPrio3Name" Grid.Column="1" Text="Regular" FontSize="12.5"/>
+                                <TextBox x:Name="TbPrio3Prob" Grid.Column="3" Text="60" FontSize="12.5" TextChanged="PrioProb_Changed"/>
+                            </Grid>
+                            <TextBlock Text="Probabilities in % (must sum to 100%; P1 = highest priority)" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                        </StackPanel>
+
+                        <Separator Background="{StaticResource CardBorder}" Margin="0,4,0,12"/>
 
                         <!-- Action Buttons -->
                         <TextBlock Text="EXECUTE SIMULATION RUN" Style="{StaticResource FieldLabel}"/>
@@ -201,7 +308,7 @@
                 <!-- ══ AGGREGATE PERFORMANCE MEASURES CARDS ══ -->
                 <TextBlock Text="SIMULATION PERFORMANCE MEASURES" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="TxtSimCapWarning" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource AccentOrange}" Margin="0,0,0,10"/>
-                <UniformGrid Columns="5" Rows="2" Margin="0,0,0,16">
+                <UniformGrid Columns="6" Rows="2" Margin="0,0,0,16">
                     <!-- Avg Wait -->
                     <Border Style="{StaticResource KpiTile}">
                         <StackPanel>
@@ -240,6 +347,14 @@
                             <TextBlock Text="SERVER UTILIZATION (ρ)" Style="{StaticResource KpiLabel}"/>
                             <TextBlock x:Name="SimMetricRho" Text="0.0%" Style="{StaticResource MeterValue}" Foreground="{StaticResource StatusGreenText}"/>
                             <TextBlock Text="Busy pump capacity" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
+                    <!-- Balked / Blocked -->
+                    <Border Style="{StaticResource KpiTile}">
+                        <StackPanel>
+                            <TextBlock Text="BALKED / BLOCKED" Style="{StaticResource KpiLabel}"/>
+                            <TextBlock x:Name="SimMetricBalked" Text="0" Style="{StaticResource MeterValue}" Foreground="{StaticResource AccentRed}"/>
+                            <TextBlock x:Name="SimMetricBalkedSub" Text="0.0% blocked" FontSize="10" Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                     </Border>
                     <!-- Avg System Time W -->
@@ -282,7 +397,35 @@
                             <TextBlock x:Name="SimMetricTotalTimeUnit" Text="min total elapsed" FontSize="10" Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                     </Border>
+                    <!-- Preemptions -->
+                    <Border Style="{StaticResource KpiTile}">
+                        <StackPanel>
+                            <TextBlock Text="PREEMPTIONS" Style="{StaticResource KpiLabel}"/>
+                            <TextBlock x:Name="SimMetricPreemptions" Text="0" Style="{StaticResource MeterValue}" Foreground="#C4A1FF"/>
+                            <TextBlock x:Name="SimMetricDisciplineSub" Text="FCFS mode" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
                 </UniformGrid>
+
+                <!-- ══ PER-PRIORITY KPI SUMMARY TABLE (visible in Priority modes) ══ -->
+                <Border x:Name="BorderPriorityKpis" Visibility="Collapsed" Background="{StaticResource CardSurface}" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="PER-PRIORITY CLASS PERFORMANCE SUMMARY" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock x:Name="TxtPrioritySummarySubtitle" Text="Waiting time and turnaround breakdown across priority classes (P1 = highest priority)" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                        <DataGrid x:Name="GridPriorityKpis" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
+                                  Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Priority Class" Binding="{Binding ClassName}" Width="210"/>
+                                <DataGridTextColumn Header="Count" Binding="{Binding Count}" Width="90"/>
+                                <DataGridTextColumn Header="Share %" Binding="{Binding SharePct, StringFormat={}{0:F1}%}" Width="90"/>
+                                <DataGridTextColumn Header="Avg Wq" Binding="{Binding AvgWq, StringFormat=F4}" Width="110"/>
+                                <DataGridTextColumn Header="Avg W" Binding="{Binding AvgW, StringFormat=F4}" Width="110"/>
+                                <DataGridTextColumn Header="Max Wq" Binding="{Binding MaxWq, StringFormat=F4}" Width="110"/>
+                                <DataGridTextColumn Header="Preempted" Binding="{Binding PreemptedCount}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
                 <!-- ══ THEORETICAL VS SIMULATED COMPARISON TABLE ══ -->
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
@@ -292,10 +435,10 @@
                         <DataGrid x:Name="GridComparison" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Performance Measure" Binding="{Binding MetricName}" Width="200"/>
-                                <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" Width="80"/>
-                                <DataGridTextColumn Header="Simulated (DES)" Binding="{Binding SimulatedValue}" Width="160"/>
-                                <DataGridTextColumn Header="Theoretical" Binding="{Binding TheoreticalValue}" Width="160"/>
+                                <DataGridTextColumn Header="Performance Measure" Binding="{Binding MetricName}" Width="230"/>
+                                <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" Width="85"/>
+                                <DataGridTextColumn Header="Simulated (DES)" Binding="{Binding SimulatedValue}" Width="155"/>
+                                <DataGridTextColumn Header="Theoretical" Binding="{Binding TheoreticalValue}" Width="155"/>
                                 <DataGridTextColumn Header="Difference vs theory" Binding="{Binding ErrorDelta}" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -331,15 +474,17 @@
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
                     <StackPanel>
                         <TextBlock Text="SECTION 1: PSEUDO-RANDOM NUMBER DRAWS" Style="{StaticResource SectionLabel}"/>
-                        <TextBlock Text="Random variates (0 &lt; R &lt; 1) sampled via inverse transform for Arrival and Service intervals" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                        <TextBlock Text="Random variates (0 &lt; R &lt; 1) sampled via inverse transform for Arrival, Service, and Priority class" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
                         <DataGrid x:Name="GridRandomNumbers" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="240" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Customer #" Binding="{Binding CustomerNumber}" Width="100"/>
-                                <DataGridTextColumn Header="Random (Arrival R_A)" Binding="{Binding ArrivalRandom, StringFormat=F4}" Width="170"/>
-                                <DataGridTextColumn Header="Interarrival Time" Binding="{Binding InterarrivalTime, StringFormat=F4}" Width="150"/>
-                                <DataGridTextColumn Header="Random (Service R_S)" Binding="{Binding ServiceRandom, StringFormat=F4}" Width="170"/>
-                                <DataGridTextColumn Header="Service Duration" Binding="{Binding ServiceTime, StringFormat=F4}" Width="*"/>
+                                <DataGridTextColumn Header="Customer #" Binding="{Binding CustomerNumber}" Width="90"/>
+                                <DataGridTextColumn Header="Random (R_A)" Binding="{Binding ArrivalRandom, StringFormat=F4}" Width="125"/>
+                                <DataGridTextColumn Header="Interarrival Time" Binding="{Binding InterarrivalTime, StringFormat=F4}" Width="135"/>
+                                <DataGridTextColumn Header="Random (R_S)" Binding="{Binding ServiceRandom, StringFormat=F4}" Width="125"/>
+                                <DataGridTextColumn Header="Service Duration" Binding="{Binding ServiceTime, StringFormat=F4}" Width="135"/>
+                                <DataGridTextColumn x:Name="ColRandPrio" Header="Random (R_prio)" Binding="{Binding PriorityRandom, StringFormat=F4}" Width="125" Visibility="Collapsed"/>
+                                <DataGridTextColumn x:Name="ColRandPrioLabel" Header="Priority Class" Binding="{Binding PriorityLabel}" Width="*" Visibility="Collapsed"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
@@ -349,20 +494,22 @@
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
                     <StackPanel>
                         <TextBlock Text="SECTION 2: EVENT-BY-EVENT SIMULATION TABLE" Style="{StaticResource SectionLabel}"/>
-                        <TextBlock Text="Complete chronological trace of arrival, queue entry, pump assignment, fueling start/end, and departure" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                        <TextBlock Text="Complete chronological trace of arrival, priority, queue entry, pump assignment, fueling start/end, preemptions, and departure" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
                         <DataGrid x:Name="GridEventTable" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="300" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Cust #" Binding="{Binding CustomerNumber}" Width="65"/>
-                                <DataGridTextColumn Header="IAT" Binding="{Binding InterarrivalTime, StringFormat=F2}" Width="65"/>
-                                <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalTime, StringFormat=F2}" Width="75"/>
-                                <DataGridTextColumn Header="Service" Binding="{Binding ServiceTime, StringFormat=F2}" Width="75"/>
-                                <DataGridTextColumn Header="Svc Begins" Binding="{Binding TimeServiceBegins, StringFormat=F2}" Width="85"/>
-                                <DataGridTextColumn Header="Svc Ends" Binding="{Binding TimeServiceEnds, StringFormat=F2}" Width="85"/>
-                                <DataGridTextColumn Header="Wait (Wq)" Binding="{Binding WaitingTime, StringFormat=F2}" Width="80"/>
-                                <DataGridTextColumn Header="Time In Sys (W)" Binding="{Binding TimeInSystem, StringFormat=F2}" Width="105"/>
-                                <DataGridTextColumn Header="Queue On Arrival" Binding="{Binding QueueLengthOnArrival}" Width="120"/>
-                                <DataGridTextColumn Header="Pump #" Binding="{Binding AssignedServer}" Width="75"/>
+                                <DataGridTextColumn Header="Cust #" Binding="{Binding CustomerNumber}" Width="60"/>
+                                <DataGridTextColumn x:Name="ColEventPriority" Header="Priority" Binding="{Binding PriorityLabel}" Width="140" Visibility="Collapsed"/>
+                                <DataGridTextColumn Header="IAT" Binding="{Binding InterarrivalTime, StringFormat=F2}" Width="60"/>
+                                <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalTime, StringFormat=F2}" Width="72"/>
+                                <DataGridTextColumn Header="Service" Binding="{Binding ServiceTime, StringFormat=F2}" Width="68"/>
+                                <DataGridTextColumn Header="Svc Begins" Binding="{Binding TimeServiceBegins, StringFormat=F2}" Width="80"/>
+                                <DataGridTextColumn Header="Svc Ends" Binding="{Binding TimeServiceEnds, StringFormat=F2}" Width="80"/>
+                                <DataGridTextColumn Header="Wait (Wq)" Binding="{Binding WaitingTime, StringFormat=F2}" Width="75"/>
+                                <DataGridTextColumn Header="Time In Sys (W)" Binding="{Binding TimeInSystem, StringFormat=F2}" Width="98"/>
+                                <DataGridTextColumn Header="Queue On Arr" Binding="{Binding QueueLengthOnArrival}" Width="92"/>
+                                <DataGridTextColumn Header="Pump #" Binding="{Binding AssignedServer}" Width="64"/>
+                                <DataGridTextColumn x:Name="ColEventPreempted" Header="Preempted" Binding="{Binding PreemptedDisplay}" Width="84" Visibility="Collapsed"/>
                                 <DataGridTextColumn Header="Pump Idle" Binding="{Binding IdleTimeOfServer, StringFormat=F2}" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>

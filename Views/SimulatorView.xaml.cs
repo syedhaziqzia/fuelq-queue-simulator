@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -23,6 +24,7 @@ public partial class SimulatorView : UserControl
             if (!_loaded)
             {
                 _loaded = true;
+                UpdatePrioritySumBadge();
                 RunSimulation();
             }
         };
@@ -32,19 +34,83 @@ public partial class SimulatorView : UserControl
     {
         if (!_loaded) return;
         int idx = CbSimArrDist.SelectedIndex;
-        PanelSimArrExp.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimArrExp.Visibility     = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
         PanelSimArrUniform.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PanelSimArrNormal.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimArrNormal.Visibility  = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimArrGamma.Visibility   = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimArrDet.Visibility     = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SimSvcDist_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_loaded) return;
         int idx = CbSimSvcDist.SelectedIndex;
-        PanelSimSvcExp.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PanelSimSvcNormal.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PanelSimSvcGamma.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimSvcExp.Visibility     = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimSvcNormal.Visibility  = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimSvcGamma.Visibility   = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
         PanelSimSvcUniform.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSimSvcDet.Visibility     = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void QueueDiscipline_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loaded) return;
+        PanelPriorityConfig.Visibility = CbQueueDiscipline.SelectedIndex > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdatePrioritySumBadge();
+    }
+
+    private void PrioClassCount_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loaded) return;
+        bool three = RbPrio3Classes.IsChecked == true;
+        RowPrio3.Visibility = three ? Visibility.Visible : Visibility.Collapsed;
+        if (!three)
+        {
+            // Adjust 2-class defaults cleanly if user still had 15/25/60
+            if (TbPrio1Prob.Text == "15" && TbPrio2Prob.Text == "25")
+            {
+                TbPrio1Prob.Text = "25";
+                TbPrio2Prob.Text = "75";
+                TbPrio2Name.Text = "Regular";
+            }
+        }
+        else
+        {
+            if (TbPrio1Prob.Text == "25" && TbPrio2Prob.Text == "75" && TbPrio2Name.Text == "Regular")
+            {
+                TbPrio1Prob.Text = "15";
+                TbPrio2Prob.Text = "25";
+                TbPrio2Name.Text = "Fleet / VIP";
+                TbPrio3Prob.Text = "60";
+            }
+        }
+        UpdatePrioritySumBadge();
+    }
+
+    private void PrioProb_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_loaded) return;
+        UpdatePrioritySumBadge();
+    }
+
+    private void UpdatePrioritySumBadge()
+    {
+        double sum = GetPriorityProbSum();
+        TxtPrioProbSum.Text = $"Sum: {sum:F1}%";
+        bool ok = Math.Abs(sum - 100.0) < 0.05;
+        TxtPrioProbSum.Foreground = ok
+            ? (Brush)FindResource("StatusGreenText")
+            : (Brush)FindResource("AccentOrange");
+    }
+
+    private double GetPriorityProbSum()
+    {
+        double p1 = double.TryParse(TbPrio1Prob.Text, out double v1) ? Math.Max(0, v1) : 0;
+        double p2 = double.TryParse(TbPrio2Prob.Text, out double v2) ? Math.Max(0, v2) : 0;
+        double p3 = RbPrio3Classes.IsChecked == true && double.TryParse(TbPrio3Prob.Text, out double v3) ? Math.Max(0, v3) : 0;
+        return p1 + p2 + p3;
     }
 
     private void RunSim_Click(object sender, RoutedEventArgs e)
@@ -60,6 +126,7 @@ public partial class SimulatorView : UserControl
         TbSimCustomerLimit.Text = "20000";
         TbSimDurationCap.Text = "10000000";
         TbSimSeed.Text = "42";
+        TbSimCapacityK.Text = "0";
 
         CbSimArrDist.SelectedIndex = 0;
         TbSimArrExpMean.Text = "3.0";
@@ -67,6 +134,9 @@ public partial class SimulatorView : UserControl
         TbSimArrUniMax.Text = "4.0";
         TbSimArrNormMean.Text = "3.0";
         TbSimArrNormStd.Text = "1.0";
+        TbSimArrGammaShape.Text = "2.0";
+        TbSimArrGammaScale.Text = "1.5";
+        TbSimArrDetVal.Text = "3.0";
 
         CbSimSvcDist.SelectedIndex = 0;
         TbSimSvcExpMean.Text = "2.0";
@@ -76,18 +146,34 @@ public partial class SimulatorView : UserControl
         TbSimSvcGammaScale.Text = "1.0";
         TbSimSvcUniMin.Text = "1.0";
         TbSimSvcUniMax.Text = "3.0";
+        TbSimSvcDetVal.Text = "2.0";
+
+        CbQueueDiscipline.SelectedIndex = 0;
+        RbPrio3Classes.IsChecked = true;
+        TbPrio1Name.Text = "Emergency / Ambulance";
+        TbPrio1Prob.Text = "15";
+        TbPrio2Name.Text = "Fleet / VIP";
+        TbPrio2Prob.Text = "25";
+        TbPrio3Name.Text = "Regular";
+        TbPrio3Prob.Text = "60";
+        RowPrio3.Visibility = Visibility.Visible;
+        PanelPriorityConfig.Visibility = Visibility.Collapsed;
 
         // Reset arrival panel visibility (index 0 = Exponential)
         PanelSimArrExp.Visibility     = Visibility.Visible;
         PanelSimArrUniform.Visibility = Visibility.Collapsed;
         PanelSimArrNormal.Visibility  = Visibility.Collapsed;
+        PanelSimArrGamma.Visibility   = Visibility.Collapsed;
+        PanelSimArrDet.Visibility     = Visibility.Collapsed;
 
         // Reset service panel visibility (index 0 = Exponential)
         PanelSimSvcExp.Visibility     = Visibility.Visible;
         PanelSimSvcNormal.Visibility  = Visibility.Collapsed;
         PanelSimSvcGamma.Visibility   = Visibility.Collapsed;
         PanelSimSvcUniform.Visibility = Visibility.Collapsed;
+        PanelSimSvcDet.Visibility     = Visibility.Collapsed;
 
+        UpdatePrioritySumBadge();
         RunSimulation();
     }
 
@@ -147,6 +233,7 @@ public partial class SimulatorView : UserControl
         if (TbSimCustomerLimit.Text != limit.ToString()) TbSimCustomerLimit.Text = limit.ToString();
         double duration = double.TryParse(TbSimDurationCap.Text, out double d) ? Math.Max(1.0, d) : 10_000_000.0;
         int seed = int.TryParse(TbSimSeed.Text, out int sd) ? sd : 42;
+        int capacityK = int.TryParse(TbSimCapacityK.Text, out int cap) ? Math.Max(0, cap) : 0;
 
         var unit = CbSimTimeUnit.SelectedIndex switch
         {
@@ -168,6 +255,15 @@ public partial class SimulatorView : UserControl
                 double nMean = double.TryParse(TbSimArrNormMean.Text, out double nm) ? nm : 3.0;
                 double nStd = double.TryParse(TbSimArrNormStd.Text, out double ns) ? ns : 1.0;
                 arrConfig = new DistConfig(DistType.Normal, nMean, nStd);
+                break;
+            case 3: // Gamma (Erlang-k)
+                double agShape = double.TryParse(TbSimArrGammaShape.Text, out double ags) ? ags : 2.0;
+                double agScale = double.TryParse(TbSimArrGammaScale.Text, out double agsc) ? agsc : 1.5;
+                arrConfig = new DistConfig(DistType.Gamma, agShape, agScale);
+                break;
+            case 4: // Deterministic
+                double aDet = double.TryParse(TbSimArrDetVal.Text, out double adv) ? adv : 3.0;
+                arrConfig = new DistConfig(DistType.Deterministic, aDet);
                 break;
             default: // Exponential
                 double expMean = double.TryParse(TbSimArrExpMean.Text, out double em) ? em : 3.0;
@@ -194,18 +290,47 @@ public partial class SimulatorView : UserControl
                 double sMax = double.TryParse(TbSimSvcUniMax.Text, out double su2) ? su2 : 3.0;
                 svcConfig = new DistConfig(DistType.Uniform, sMin, sMax);
                 break;
+            case 4: // Deterministic
+                double sDet = double.TryParse(TbSimSvcDetVal.Text, out double sdv) ? sdv : 2.0;
+                svcConfig = new DistConfig(DistType.Deterministic, sDet);
+                break;
             default: // Exponential
                 double sExpMean = double.TryParse(TbSimSvcExpMean.Text, out double sem) ? sem : 2.0;
                 svcConfig = new DistConfig(DistType.Exponential, sExpMean);
                 break;
         }
 
-        return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig);
+        var discipline = CbQueueDiscipline.SelectedIndex switch
+        {
+            1 => QueueDiscipline.PriorityNonPreemptive,
+            2 => QueueDiscipline.PriorityPreemptiveResume,
+            _ => QueueDiscipline.FCFS
+        };
+
+        List<PriorityClassConfig>? prioClasses = null;
+        if (discipline != QueueDiscipline.FCFS)
+        {
+            double p1 = double.TryParse(TbPrio1Prob.Text, out double v1) ? Math.Max(0, v1) : 15;
+            double p2 = double.TryParse(TbPrio2Prob.Text, out double v2) ? Math.Max(0, v2) : 25;
+            prioClasses =
+            [
+                new(1, string.IsNullOrWhiteSpace(TbPrio1Name.Text) ? "Emergency / Ambulance" : TbPrio1Name.Text.Trim(), p1),
+                new(2, string.IsNullOrWhiteSpace(TbPrio2Name.Text) ? "Fleet / VIP" : TbPrio2Name.Text.Trim(), p2)
+            ];
+            if (RbPrio3Classes.IsChecked == true)
+            {
+                double p3 = double.TryParse(TbPrio3Prob.Text, out double v3) ? Math.Max(0, v3) : 60;
+                prioClasses.Add(new(3, string.IsNullOrWhiteSpace(TbPrio3Name.Text) ? "Regular" : TbPrio3Name.Text.Trim(), p3));
+            }
+        }
+
+        return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig, discipline, prioClasses, capacityK);
     }
 
     private void DisplaySimulationResult(DESSimulationResult res, double[] xs, double[] ys, double[] waitVals, string[] waitLabels)
     {
         string u = res.TimeUnitStr;
+        bool isPriority = res.Discipline != QueueDiscipline.FCFS;
 
         // Warn when the duration cap ended the run before the customer limit was reached
         TxtSimCapWarning.Visibility = res.StoppedByDurationCap ? Visibility.Visible : Visibility.Collapsed;
@@ -222,14 +347,48 @@ public partial class SimulatorView : UserControl
         SimMetricAvgLq.Text = res.AvgQueueLength.ToString("F2");
         SimMetricMaxQLen.Text = res.MaxQueueLength.ToString();
         SimMetricRho.Text = $"{(res.ServerUtilization * 100):F1}%";
+
+        int totalArr = res.TotalCustomersServed + res.BalkedCount;
+        double balkPct = totalArr > 0 ? (double)res.BalkedCount / totalArr * 100.0 : 0.0;
+        SimMetricBalked.Text = res.BalkedCount.ToString("N0");
+        SimMetricBalkedSub.Text = $"{balkPct:F2}% blocked";
+
         SimMetricAvgW.Text = res.AvgSystemTime.ToString("F2");
         SimMetricAvgWUnit.Text = $"{u} total turnaround";
         SimMetricAvgL.Text = res.AvgSystemLength.ToString("F2");
         SimMetricThroughput.Text = res.Throughput.ToString("F3");
         SimMetricThroughputUnit.Text = $"vehicles / {u}";
-        SimMetricTotalServed.Text = res.TotalCustomersServed.ToString();
+        SimMetricTotalServed.Text = res.TotalCustomersServed.ToString("N0");
         SimMetricTotalTime.Text = res.TotalSimTime.ToString("F1");
         SimMetricTotalTimeUnit.Text = $"{u} total elapsed";
+
+        int totalPreemptions = res.PriorityKpis?.Sum(p => p.PreemptedCount) ?? 0;
+        SimMetricPreemptions.Text = totalPreemptions.ToString("N0");
+        SimMetricDisciplineSub.Text = res.Discipline switch
+        {
+            QueueDiscipline.PriorityNonPreemptive => "Non-preemptive priority",
+            QueueDiscipline.PriorityPreemptiveResume => "Preemptive-resume",
+            _ => "FCFS mode"
+        };
+
+        // Per-Priority KPI Summary Table
+        BorderPriorityKpis.Visibility = isPriority && res.PriorityKpis != null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        GridPriorityKpis.ItemsSource = res.PriorityKpis;
+        if (isPriority)
+        {
+            TxtPrioritySummarySubtitle.Text = res.Discipline == QueueDiscipline.PriorityPreemptiveResume
+                ? $"Preemptive-Resume breakdown ({u}): higher-priority arrivals interrupt lower-priority service and resume remaining work later."
+                : $"Non-Preemptive (Head-of-Line) breakdown ({u}): waiting queue ordered by (Priority, ArrivalTime), FCFS within each class.";
+        }
+
+        // Toggle Priority columns in Random & Event DataGrids
+        var prioColVis = isPriority ? Visibility.Visible : Visibility.Collapsed;
+        ColRandPrio.Visibility = prioColVis;
+        ColRandPrioLabel.Visibility = prioColVis;
+        ColEventPriority.Visibility = prioColVis;
+        ColEventPreempted.Visibility = prioColVis;
 
         // Comparison Table
         GridComparison.ItemsSource = res.ComparisonRows;
