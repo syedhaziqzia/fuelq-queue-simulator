@@ -181,6 +181,7 @@ public partial class EmpiricalDataView : UserControl
             1 => ChiSquareGoodnessOfFit.CandidateDistribution.Normal,
             2 => ChiSquareGoodnessOfFit.CandidateDistribution.Uniform,
             3 => ChiSquareGoodnessOfFit.CandidateDistribution.Gamma,
+            4 => ChiSquareGoodnessOfFit.CandidateDistribution.Poisson,
             _ => ChiSquareGoodnessOfFit.CandidateDistribution.Exponential
         };
 
@@ -244,6 +245,7 @@ public partial class EmpiricalDataView : UserControl
     private void DisplayChiSquareResult(ChiSquareGoodnessOfFit.Result r)
     {
         ChiBins.Text     = r.Bins.ToString();
+        ChiBinsHint.Text = r.DistributionLabel == "Poisson" ? "count bins (E ≥ 5)" : "≥ 8 req. met";
         ChiDf.Text       = r.DegreesOfFreedom.ToString();
         ChiDfHint.Text   = $"k - 1 - p(={r.EstimatedParams})";
         ChiStat.Text     = r.ChiSquareStat.ToString("F2");

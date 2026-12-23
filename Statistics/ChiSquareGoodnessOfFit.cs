@@ -6,13 +6,13 @@ using FuelQ.Distributions;
 namespace FuelQ.Statistics;
 
 /// <summary>
-/// Pearson Chi-Square Goodness-of-Fit test for Inter-Arrival Times or Service Durations
-/// against Exponential, Normal, Uniform, or Gamma candidate distributions.
+/// Pearson Chi-Square Goodness-of-Fit test for Inter-Arrival Times, Service Durations,
+/// or Arrival Counts per Minute against Exponential, Normal, Uniform, Gamma, or Poisson distributions.
 /// </summary>
 public static class ChiSquareGoodnessOfFit
 {
     public enum TargetMetric { InterArrivalTime, ServiceDuration }
-    public enum CandidateDistribution { Exponential, Normal, Uniform, Gamma }
+    public enum CandidateDistribution { Exponential, Normal, Uniform, Gamma, Poisson }
 
     public record Result(
         int    Bins,
@@ -56,6 +56,9 @@ public static class ChiSquareGoodnessOfFit
         int n = records.Count;
         if (n == 0)
             throw new ArgumentException("At least one record is required.", nameof(records));
+
+        if (dist == CandidateDistribution.Poisson)
+            return RunPoissonArrivalsPerMinute(records, alpha);
 
         int p = dist == CandidateDistribution.Exponential ? 1 : 2;
         if (k - 1 - p < 1)
@@ -161,6 +164,129 @@ public static class ChiSquareGoodnessOfFit
 
         return new Result(k, df, chiSqStat, critical, pValue, h0, rate, observed, expectedArr, edges,
             targetLabel, distLabel, paramSummary, p);
+    }
+
+    /// <summary>
+    /// Discrete Pearson Chi-Square Goodness-of-Fit test for arrival counts per minute
+    /// against Poisson(λ̂), computed within each contiguous recording session so multi-hour
+    /// gaps between shifts are not counted as empty minutes. Tail bins with E &lt; 5 are merged.
+    /// </summary>
+    private static Result RunPoissonArrivalsPerMinute(
+        IList<ForecourtObservationRecord> records, double alpha)
+    {
+        // Build arrival seconds per contiguous session (split on session label change or > 30 min gap)
+        var sessions = new List<List<double>>();
+        List<double>? current = null;
+        string? prevSession = null;
+        double prevSec = 0;
+
+        foreach (var r in records)
+        {
+            double sec;
+            if (TimeSpan.TryParse(r.ArrivalTime?.Trim(), System.Globalization.CultureInfo.InvariantCulture, out var ts))
+                sec = ts.TotalSeconds;
+            else
+                sec = prevSec + Math.Max(0.0, r.InterArrivalTime);
+
+            string sess = r.ExtraService ?? string.Empty;
+            bool newSession = current == null
+                || (!string.IsNullOrEmpty(sess) && prevSession != null && !sess.Equals(prevSession, StringComparison.OrdinalIgnoreCase))
+                || (sec - prevSec > 1800.0)
+                || (sec < prevSec - 1.0);
+
+            if (newSession)
+            {
+                current = [];
+                sessions.Add(current);
+            }
+            current!.Add(sec);
+            prevSec = sec;
+            if (!string.IsNullOrEmpty(sess)) prevSession = sess;
+        }
+
+        // Count arrivals in every 1-minute bucket within each session
+        var minuteCounts = new List<int>();
+        foreach (var s in sessions)
+        {
+            if (s.Count == 0) continue;
+            int minM = (int)Math.Floor(s.Min() / 60.0);
+            int maxM = (int)Math.Floor(s.Max() / 60.0);
+            var perMin = new Dictionary<int, int>();
+            foreach (double t in s)
+            {
+                int m = (int)Math.Floor(t / 60.0);
+                perMin[m] = perMin.GetValueOrDefault(m) + 1;
+            }
+            for (int m = minM; m <= maxM; m++)
+                minuteCounts.Add(perMin.GetValueOrDefault(m));
+        }
+
+        int nMin = Math.Max(1, minuteCounts.Count);
+        double lambda = minuteCounts.Average();
+        if (lambda <= 0) lambda = 1e-6;
+
+        int maxK = Math.Max(2, minuteCounts.Max());
+        var obsByK = new Dictionary<int, int>();
+        foreach (int c in minuteCounts)
+            obsByK[c] = obsByK.GetValueOrDefault(c) + 1;
+
+        var bins = new List<(double Obs, double Exp)>();
+        double cumP = 0.0;
+        double fact = 1.0;
+        for (int c = 0; c <= maxK; c++)
+        {
+            if (c > 1) fact *= c;
+            double prob = Math.Exp(-lambda) * Math.Pow(lambda, c) / fact;
+            cumP += prob;
+            bins.Add((obsByK.GetValueOrDefault(c), nMin * prob));
+        }
+        // Fold remaining upper tail probability into the last bin
+        if (cumP < 1.0)
+        {
+            var last = bins[^1];
+            bins[^1] = (last.Obs, last.Exp + nMin * (1.0 - cumP));
+        }
+
+        // Cochran tail merging: merge right-most bin while expected < 5 (keep ≥ 3 bins so df ≥ 1)
+        while (bins.Count > 3 && bins[^1].Exp < 5.0)
+        {
+            var last = bins[^1];
+            bins.RemoveAt(bins.Count - 1);
+            var prev = bins[^1];
+            bins[^1] = (prev.Obs + last.Obs, prev.Exp + last.Exp);
+        }
+        while (bins.Count > 3 && bins[0].Exp < 5.0)
+        {
+            var first = bins[0];
+            bins.RemoveAt(0);
+            var next = bins[0];
+            bins[0] = (first.Obs + next.Obs, first.Exp + next.Exp);
+        }
+
+        int k = bins.Count;
+        int df = Math.Max(1, k - 2);
+        var observed = new double[k];
+        var expected = new double[k];
+        var edges = new double[k + 1];
+        double chiSqStat = 0.0;
+        for (int i = 0; i < k; i++)
+        {
+            observed[i] = bins[i].Obs;
+            expected[i] = Math.Max(bins[i].Exp, 1e-9);
+            edges[i] = i;
+            chiSqStat += Math.Pow(observed[i] - expected[i], 2) / expected[i];
+        }
+        edges[k] = double.PositiveInfinity;
+
+        double critical = ChiSquareCritical(df, alpha);
+        double pValue = 1.0 - ChiSquareCDF(chiSqStat, df);
+        bool h0 = chiSqStat < critical;
+
+        return new Result(k, df, chiSqStat, critical, pValue, h0, lambda / 60.0, observed, expected, edges,
+            TargetLabel: "Arrival counts / min",
+            DistributionLabel: "Poisson",
+            ParameterSummary: $"λ = {lambda:F3} veh/min ({nMin} min)",
+            EstimatedParams: 1);
     }
 
     /// <summary>Exact chi-square CDF: F(x; df) = P(df/2, x/2), the regularized lower incomplete gamma.</summary>

@@ -530,15 +530,29 @@ t.Section("Group G field dataset (built-in)");
         chiField.H0Accepted && chiField.PValue > 0.05,
         $"χ²={chiField.ChiSquareStat:F2} < {chiField.CriticalValue:F3}, p={chiField.PValue:F3}");
 
+    var chiPoisson = ChiSquareGoodnessOfFit.Run(field, ChiSquareGoodnessOfFit.TargetMetric.InterArrivalTime, ChiSquareGoodnessOfFit.CandidateDistribution.Poisson);
+    t.True("FIELD", "Chi-Square accepts H₀ (Poisson Arrivals/min) on default Group G field dataset",
+        chiPoisson.H0Accepted && chiPoisson.PValue > 0.05,
+        $"χ²={chiPoisson.ChiSquareStat:F2} < {chiPoisson.CriticalValue:F3}, p={chiPoisson.PValue:F3} ({chiPoisson.ParameterSummary})");
+
+    var chiSvcGamma = ChiSquareGoodnessOfFit.Run(field, ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration, ChiSquareGoodnessOfFit.CandidateDistribution.Gamma);
+    t.True("FIELD", "Chi-Square accepts H₀ (Gamma Service Time) on default Group G field dataset",
+        chiSvcGamma.H0Accepted && chiSvcGamma.PValue > 0.05,
+        $"χ²={chiSvcGamma.ChiSquareStat:F2} < {chiSvcGamma.CriticalValue:F3}, p={chiSvcGamma.PValue:F3} ({chiSvcGamma.ParameterSummary})");
+
     // Loading Shell_Maskan_Field_Observations.csv from disk must produce identical χ² and wait/system times
     var csvLoaded = DatasetIngestionEngine.LoadFromCsv(Path.Combine(RepoRoot(), "Shell_Maskan_Field_Observations.csv"));
     var chiCsv = ChiSquareGoodnessOfFit.Run(csvLoaded);
-    t.True("FIELD", "Uploading Shell_Maskan_Field_Observations.csv matches built-in χ² and accepts H₀ identically",
+    var chiCsvPoisson = ChiSquareGoodnessOfFit.Run(csvLoaded, ChiSquareGoodnessOfFit.TargetMetric.InterArrivalTime, ChiSquareGoodnessOfFit.CandidateDistribution.Poisson);
+    var chiCsvGamma = ChiSquareGoodnessOfFit.Run(csvLoaded, ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration, ChiSquareGoodnessOfFit.CandidateDistribution.Gamma);
+    t.True("FIELD", "Uploading Shell_Maskan_Field_Observations.csv matches built-in χ² (Exp, Poisson, Gamma) identically",
         csvLoaded.Count == 300 &&
         Math.Abs(chiCsv.ChiSquareStat - chiField.ChiSquareStat) < 1e-9 &&
-        chiCsv.H0Accepted &&
+        Math.Abs(chiCsvPoisson.ChiSquareStat - chiPoisson.ChiSquareStat) < 1e-9 &&
+        Math.Abs(chiCsvGamma.ChiSquareStat - chiSvcGamma.ChiSquareStat) < 1e-9 &&
+        chiCsv.H0Accepted && chiCsvPoisson.H0Accepted && chiCsvGamma.H0Accepted &&
         csvLoaded.Zip(field).All(p => p.First.WaitBeforeServiceMin == p.Second.WaitBeforeServiceMin && p.First.TimeInSystemMin == p.Second.TimeInSystemMin),
-        $"csv χ²={chiCsv.ChiSquareStat:F2} vs default χ²={chiField.ChiSquareStat:F2}, p={chiCsv.PValue:F3}");
+        $"Exp={chiCsv.ChiSquareStat:F2}, Poisson={chiCsvPoisson.ChiSquareStat:F2}, Gamma={chiCsvGamma.ChiSquareStat:F2}");
 }
 
 return t.Summary();

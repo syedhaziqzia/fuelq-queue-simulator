@@ -188,6 +188,7 @@
                             <ComboBoxItem Content="Normal"/>
                             <ComboBoxItem Content="Uniform"/>
                             <ComboBoxItem Content="Gamma (Erlang)"/>
+                            <ComboBoxItem Content="Poisson (Arrivals/min)"/>
                         </ComboBox>
                     </Grid>
 
@@ -206,7 +207,7 @@
                                        Foreground="{StaticResource TextSecondary}"/>
                             <TextBlock x:Name="ChiBins" Text="—" Style="{StaticResource MeterValue}"
                                        Foreground="{StaticResource AccentCyanBrush}"/>
-                            <TextBlock Text="≥ 8 req. met" FontSize="9"
+                            <TextBlock x:Name="ChiBinsHint" Text="≥ 8 req. met" FontSize="9"
                                        Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="3,0,3,0">
