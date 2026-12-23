@@ -8,7 +8,7 @@
 
 *Models, analyzes, and simulates the multi-server stochastic vehicle queuing system at the Shell Petrol Pump forecourt located at Maskan Chowrangi, Gulshan-e-Iqbal, Karachi.*
 
-[![Tests](https://img.shields.io/badge/Tests-103%20passing-brightgreen)](Tests/FuelQ.Tests)
+[![Tests](https://img.shields.io/badge/Tests-118%20passing-brightgreen)](Tests/FuelQ.Tests)
 [![.NET](https://img.shields.io/badge/.NET-10.0+-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp)](https://learn.microsoft.com/en-us/dotnet/csharp/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20Native-0078D4?logo=windows)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -233,7 +233,7 @@ The calculation and simulation logic has an automated verification suite that ne
 dotnet run --project Tests/FuelQ.Tests
 ```
 
-It prints `PASS` / `FAIL` for each check and ends with a summary (**103 checks**, exit code 0 means everything passed). The checks cover:
+It prints `PASS` / `FAIL` for each check and ends with a summary (**118 checks**, exit code 0 means everything passed). The checks cover:
 
 * all 8 analytical formulas (including `M/M/s/K` and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
 * the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, deterministic service (`M/G/1` with σ = 0), finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;

@@ -437,7 +437,7 @@
                                 <Border Grid.Column="0" Background="#2A2314" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
                                     <TextBlock Text="System 7 · Verification" FontSize="10" FontWeight="Bold" Foreground="#FFC95C"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="Zero-Dependency Automated Verification Suite (101 Checks)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Zero-Dependency Automated Verification Suite (118 Checks)" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
                                 <Border Grid.Column="2" Background="{StaticResource StatusGreenBg}" BorderBrush="{StaticResource StatusGreenBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2">
                                     <TextBlock Text="Automated QA" FontSize="9.5" Foreground="{StaticResource StatusGreenText}" FontWeight="Bold"/>
                                 </Border>
@@ -448,7 +448,7 @@
                                     <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Build a zero-dependency verification test suite in Tests/FuelQ.Tests targeting net10.0. Verify all 8 analytical models (including M/M/s/K and Cobham M/M/1 Priority with Kleinrock conservation), FCFS/Non-Preemptive/Preemptive-Resume DES work conservation, deterministic service and capacity K blocking against theory, Q(t) timeline monotonicity, Little's Law, inverse-transform samplers, flexible CSV ingestion, IAT and Service Time χ² tests, and exact numeric alignment with this Audit page.&quot;"/>
                                 </TextBlock>
                             </Border>
-                            <TextBlock Text="Result: Tests/FuelQ.Tests/Program.cs and TestRunner.cs — 101 automated PASS/FAIL checks with zero external packages." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                            <TextBlock Text="Result: Tests/FuelQ.Tests/Program.cs and TestRunner.cs — 118 automated PASS/FAIL checks with zero external packages." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
 
