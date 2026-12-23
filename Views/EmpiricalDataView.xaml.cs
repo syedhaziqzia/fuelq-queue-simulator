@@ -68,6 +68,7 @@ public partial class EmpiricalDataView : UserControl
         CbTimeWindow.SelectedIndex = 0;
         ApplyTimeWindowFilter($"● {_allRecords.Count} synthetic records generated & saved");
         StatusSession.Text = "Synthetic baseline (seed 2026), not field data";
+        if (_records.Count >= 10) ExecuteChiSquare();
     }
 
     private void BrowseCsv_Click(object sender, RoutedEventArgs e)
