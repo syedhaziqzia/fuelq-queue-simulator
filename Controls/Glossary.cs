@@ -32,7 +32,6 @@ public static class Glossary
         ["SERVICE (μ) veh/min"] = "Vehicles one pump can fuel per minute, on average.",
         ["SERVER COUNT (C)"] = "Number of pumps working in parallel.",
         ["STD DEV (Σ) min"] = "How much fueling times vary (standard deviation, in minutes). Used by the M/G/1 model.",
-        ["ERLANG SHAPE (K) phases"] = "k for the M/Eₖ/1 model: service split into k equal phases. Higher k = more regular service.",
         ["BINS (K)"] = "The arrival gaps are split into this many equal-probability groups for the χ² test.",
         ["DEG. FREEDOM (DF)"] = "Degrees of freedom = bins − 1 − 1 (one parameter, λ, was estimated from the data).",
         ["TEST STAT (χ²)"] = "χ² measures how far the observed counts are from what an exponential distribution predicts.\nSmaller = closer fit.",

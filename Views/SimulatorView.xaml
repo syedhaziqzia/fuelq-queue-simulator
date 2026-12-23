@@ -12,7 +12,7 @@
             <TextBlock Text="Instead of a formula, send thousands of random vehicles through the pumps one at a time and measure what happens — with optional priority classes and finite capacity."
                        Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
 
-            <controls:StepGuide Steps="Set the scene :: Number of pumps, discipline (FCFS or Priority), capacity K, and arrival/service distributions.|Run it :: Each vehicle gets inverse-transform random draws (R_A, R_S, R_prio) and enters the event loop.|Compare :: The table checks the simulation against theory (M/M/s, M/D/1, M/Ek/1, M/M/s/K, Priority M/M/1)."/>
+            <controls:StepGuide Steps="Set the scene :: Number of pumps, discipline (FCFS or Priority), capacity K, and arrival/service distributions.|Run it :: Each vehicle gets inverse-transform random draws (R_A, R_S, R_prio) and enters the event loop.|Compare :: The table checks the simulation against theory (M/M/s, M/G/1, M/M/s/K, Priority M/M/1)."/>
 
             <!-- ══ CONFIGURATION CARDS ══ -->
             <Grid Margin="0,0,0,16">
@@ -225,7 +225,7 @@
                         <StackPanel x:Name="PanelSimSvcDet" Visibility="Collapsed" Margin="0,0,0,8">
                             <TextBlock Text="CONSTANT SERVICE DURATION (D)" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="TbSimSvcDetVal" Text="2.0"/>
-                            <TextBlock Text="Zero variance (Cs = 0); matches M/D/1 with Poisson arrivals" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            <TextBlock Text="Zero variance (Cs = 0); reduces to Pollaczek-Khinchine M/G/1 with σ = 0" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                         </StackPanel>
 
                         <Separator Background="{StaticResource CardBorder}" Margin="0,4,0,10"/>

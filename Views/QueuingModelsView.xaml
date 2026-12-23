@@ -12,17 +12,13 @@
             <TextBlock Text="Instant answers from queueing theory: how long vehicles wait, how long the line gets, blocking probability, and priority class delays."
                        Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
 
-            <controls:StepGuide Steps="Pick a model :: Standard (M/M/1, M/M/s, M/G, G/G), special service (M/D/1, M/Ek/1), finite capacity (K), infinite servers (∞), or Priority.|Enter your numbers :: Time between arrivals, fueling time, pumps, capacity K, or priority shares. Results update live.|Read the results :: Green banner = steady-state equilibrium. Review KPIs, formulas, per-class priority table, and P(n)."/>
+            <controls:StepGuide Steps="Pick a model :: Standard (M/M/1, M/M/s, M/G, G/G), finite capacity (M/M/s/K), or Priority (M/M/1 Priority).|Enter your numbers :: Time between arrivals, fueling time, pumps, capacity K, or priority shares. Results update live.|Read the results :: Green banner = steady-state equilibrium. Review KPIs, formulas, per-class priority table, and P(n)."/>
 
-            <!-- ══ MODEL SELECTION TABS (12 Models) ══ -->
+            <!-- ══ MODEL SELECTION TABS (8 Models) ══ -->
             <WrapPanel x:Name="PanelModelTabs" Margin="0,0,0,12">
                 <Button x:Name="BtnMM1" Content="M/M/1" Click="ModelTab_Click" Tag="MM1"
                         Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Padding="14,8"/>
                 <Button x:Name="BtnMMS" Content="M/M/s" Click="ModelTab_Click" Tag="MMS"
-                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMD1" Content="M/D/1" Click="ModelTab_Click" Tag="MD1"
-                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMEK1" Content="M/Ek/1" Click="ModelTab_Click" Tag="MEK1"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
                 <Button x:Name="BtnMG1" Content="M/G/1" Click="ModelTab_Click" Tag="MG1"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
@@ -32,11 +28,7 @@
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
                 <Button x:Name="BtnGGS" Content="G/G/s" Click="ModelTab_Click" Tag="GGS"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMM1K" Content="M/M/1/K" Click="ModelTab_Click" Tag="MM1K"
-                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
                 <Button x:Name="BtnMMSK" Content="M/M/s/K" Click="ModelTab_Click" Tag="MMSK"
-                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
-                <Button x:Name="BtnMMINF" Content="M/M/∞" Click="ModelTab_Click" Tag="MMINF"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
                 <Button x:Name="BtnMM1PRIO" Content="M/M/1 Priority" Click="ModelTab_Click" Tag="MM1PRIO"
                         Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Padding="14,8"/>
@@ -119,15 +111,7 @@
                         <TextBlock Text="Active parallel dispensers available to incoming vehicles (1 to 50)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
                     </StackPanel>
 
-                    <!-- Erlang-k Shape Input (k) for M/Ek/1 -->
-                    <StackPanel x:Name="PanelErlangK" Visibility="Collapsed" Margin="0,0,0,14">
-                        <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
-                        <TextBlock Text="ERLANG SHAPE PARAMETER (k PHASES)" Style="{StaticResource FieldLabel}"/>
-                        <TextBox x:Name="TbErlangK" Text="3" Width="180" HorizontalAlignment="Left" TextChanged="Param_Changed"/>
-                        <TextBlock Text="Integer k ≥ 1 (k = 1 reduces to M/M/1; k → ∞ approaches M/D/1)" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"/>
-                    </StackPanel>
-
-                    <!-- Finite System Capacity Input (K) for M/M/1/K and M/M/s/K -->
+                    <!-- Finite System Capacity Input (K) for M/M/s/K -->
                     <StackPanel x:Name="PanelCapacityK" Visibility="Collapsed" Margin="0,0,0,14">
                         <Separator Background="{StaticResource CardBorder}" Margin="0,0,0,12"/>
                         <TextBlock Text="MAXIMUM SYSTEM CAPACITY (K = IN SERVICE + WAITING)" Style="{StaticResource FieldLabel}"/>
@@ -336,7 +320,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Finite Capacity Blocking Callout (M/M/1/K and M/M/s/K) -->
+                <!-- Finite Capacity Blocking Callout (M/M/s/K) -->
                 <UniformGrid x:Name="PanelFiniteCapResults" Columns="2" Visibility="Collapsed" Margin="0,0,0,12">
                     <Border Style="{StaticResource KpiTile}" BorderBrush="{StaticResource AccentRed}">
                         <StackPanel>
@@ -479,7 +463,7 @@
                         <TextBlock Text="SYSTEM STATE PROBABILITIES P(n)" Style="{StaticResource SectionLabel}"/>
                         <TextBlock Text="Probability of exactly n vehicles being in the forecourt at steady-state" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
                         <TextBlock x:Name="TxtPnUnavailable" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource AccentOrange}" Margin="0,0,0,6"
-                                   Text="P(n) is available for Markovian models (M/M/1, M/M/s, M/M/1/K, M/M/s/K, M/M/∞). For general service, Erlang, deterministic, or priority models the state distribution is not geometric."/>
+                                   Text="P(n) is available for Markovian models (M/M/1, M/M/s, M/M/s/K). For general service or priority models the state distribution is not geometric."/>
                         <DataGrid x:Name="GridStateProbabilities" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>

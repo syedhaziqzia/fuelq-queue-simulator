@@ -47,7 +47,7 @@ public partial class ModelComparisonView : UserControl
 
     private async void RunComparison_Click(object sender, RoutedEventArgs e)
     {
-        if (!ParseParams(out double lambda, out double mu, out int c, out double sigma, out int k)) return;
+        if (!ParseParams(out double lambda, out double mu, out int c, out double sigma)) return;
 
         var btn = (Button)sender;
         btn.IsEnabled = false;
@@ -65,15 +65,8 @@ public partial class ModelComparisonView : UserControl
                 AddAnalytical(r, "M/M/1", "Single Exponential",
                     MM1Calculator.Calculate(lambda, mu), false, "—");
 
-                // M/D/1 — expects meanService = 1/μ (constant service time), not the rate
-                AddAnalytical(r, "M/D/1", "Deterministic Dispensing",
-                    MD1Calculator.Calculate(lambda, 1.0 / mu), false, "—");
-
                 AddAnalytical(r, "M/G/1", "General Service (P-K)",
                     MG1Calculator.Calculate(lambda, mu, variance), false, "—");
-
-                AddAnalytical(r, $"M/E{k}/1", $"Erlang-{k} Multi-Stage",
-                    MEk1Calculator.Calculate(lambda, 1.0 / mu, k), false, "—");   // expects mean service time, not μ
 
                 AddAnalytical(r, $"M/M/c (c={c})", "Multi-Server Erlang-C",
                     MMcCalculator.Calculate(lambda, mu, c), true, $"★ Matches {c}-pump layout");
@@ -112,7 +105,7 @@ public partial class ModelComparisonView : UserControl
             CalibrationLabel.Text  = "  ·  DES row: one 1-hour run (seed 2026), no confidence interval";
 
             UpdateEfficiencyGain(lambda, mu, c);
-            await DrawSensitivityCurveAsync(mu, c);
+            await DrawSensitivityCurveAsync(mu, c, variance);
         }
         catch (Exception ex)
         {
@@ -161,24 +154,23 @@ public partial class ModelComparisonView : UserControl
         EffP0.Text  = $"{(1 - multi.Pwait) * 100:F1}%";
     }
 
-    private async Task DrawSensitivityCurveAsync(double mu, int c)
+    private async Task DrawSensitivityCurveAsync(double mu, int c, double variance)
     {
         var rhoArr = Enumerable.Range(10, 89).Select(i => i / 100.0).ToArray();
 
         // Run all 3 × 89 calculator calls on a background thread
-        var (lqMM1, lqMD1, lqMMC) = await Task.Run(() =>
+        var (lqMM1, lqMG1, lqMMC) = await Task.Run(() =>
         {
             double[] mm1 = [.. rhoArr.Select(r => { var m = MM1Calculator.Calculate(r * mu, mu).Metrics; return m?.Lq ?? 0; })];
-            // M/D/1: meanService = 1/(r·μ), where r·μ is the effective service rate at utilisation r
-            double[] md1 = [.. rhoArr.Select(r => { var m = MD1Calculator.Calculate(r * mu, 1.0 / mu).Metrics; return m?.Lq ?? 0; })];
+            double[] mg1 = [.. rhoArr.Select(r => { var m = MG1Calculator.Calculate(r * mu, mu, variance).Metrics; return m?.Lq ?? 0; })];
             double[] mmc = [.. rhoArr.Select(r => { var m = MMcCalculator.Calculate(r * c * mu, mu, c).Metrics; return m?.Lq ?? 0; })];
-            return (mm1, md1, mmc);
+            return (mm1, mg1, mmc);
         });
 
         SensitivityChart.SetSeries(
         [
             (rhoArr, lqMM1, Color.FromRgb(0xFF, 0x6B, 0x5E), "M/M/1 (Uncontrolled)"),
-            (rhoArr, lqMD1, Color.FromRgb(0x3E, 0xCF, 0xB2), "M/D/1 (P-K Lower)"),
+            (rhoArr, lqMG1, Color.FromRgb(0x3E, 0xCF, 0xB2), "M/G/1 (General Service)"),
             (rhoArr, lqMMC, Color.FromRgb(0xFF, 0xB0, 0x20), $"M/M/{c} (Maskan Layout)")
         ]);
     }
@@ -262,15 +254,14 @@ public partial class ModelComparisonView : UserControl
         return sb.ToString();
     }
 
-    private bool ParseParams(out double lambda, out double mu, out int c, out double sigma, out int k)
+    private bool ParseParams(out double lambda, out double mu, out int c, out double sigma)
     {
-        mu = sigma = 0; c = k = 1;
+        mu = sigma = 0; c = 1;
 
         bool parsed = double.TryParse(TbLambda.Text, out lambda)
                    && double.TryParse(TbMu.Text, out mu)
                    && int.TryParse(TbC.Text, out c)
-                   && double.TryParse(TbSigma.Text, out sigma)
-                   && int.TryParse(TbK.Text, out k);
+                   && double.TryParse(TbSigma.Text, out sigma);
 
         if (!parsed)
         {
@@ -281,9 +272,7 @@ public partial class ModelComparisonView : UserControl
 
         // Apply bounds; all values stay in minutes
         int clampedC = Math.Max(1, Math.Min(c, 20));   // clamp servers 1–20
-        int clampedK = Math.Max(1, Math.Min(k, 20));   // clamp Erlang phases 1–20
         if (clampedC != c) { c = clampedC; TbC.Text = c.ToString(); }
-        if (clampedK != k) { k = clampedK; TbK.Text = k.ToString(); }
         sigma = Math.Max(0, sigma);
 
         if (lambda <= 0 || mu <= 0)

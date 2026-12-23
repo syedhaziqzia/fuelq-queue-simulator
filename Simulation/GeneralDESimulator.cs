@@ -802,10 +802,7 @@ public static class GeneralDESimulator
         // Match exact analytical model where available
         if (isFiniteK && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
         {
-            if (cfg.NumServers == 1)
-                (theo, _) = MM1KCalculator.Calculate(theoLambda, theoMu, effectiveK);
-            else
-                (theo, _) = MMsKCalculator.Calculate(theoLambda, theoMu, cfg.NumServers, effectiveK);
+            (theo, _) = MMsKCalculator.Calculate(theoLambda, theoMu, cfg.NumServers, effectiveK);
         }
         else if (cfg.Discipline == QueueDiscipline.PriorityNonPreemptive
                  && cfg.NumServers == 1
@@ -818,16 +815,6 @@ public static class GeneralDESimulator
                 .ToList();
             (prioTheo, _) = MM1PriorityCalculator.Calculate(theoLambda, theoMu, classes);
             theo = prioTheo?.Overall;
-        }
-        else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Deterministic)
-        {
-            (theo, _) = MD1Calculator.Calculate(theoLambda, svcMean);
-        }
-        else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Gamma
-                 && cfg.ServiceDist.Param1 >= 1.0 && Math.Abs(cfg.ServiceDist.Param1 - Math.Round(cfg.ServiceDist.Param1)) < 1e-9)
-        {
-            int k = (int)Math.Round(cfg.ServiceDist.Param1);
-            (theo, _) = MEk1Calculator.Calculate(theoLambda, svcMean, k);
         }
         else if (cfg.NumServers == 1 && cfg.ArrivalDist.Type == DistType.Exponential && cfg.ServiceDist.Type == DistType.Exponential)
             (theo, _) = MM1Calculator.Calculate(theoLambda, theoMu);

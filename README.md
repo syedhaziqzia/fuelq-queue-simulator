@@ -8,7 +8,7 @@
 
 *Models, analyzes, and simulates the multi-server stochastic vehicle queuing system at the Shell Petrol Pump forecourt located at Maskan Chowrangi, Gulshan-e-Iqbal, Karachi.*
 
-[![Tests](https://img.shields.io/badge/Tests-112%20passing-brightgreen)](Tests/FuelQ.Tests)
+[![Tests](https://img.shields.io/badge/Tests-103%20passing-brightgreen)](Tests/FuelQ.Tests)
 [![.NET](https://img.shields.io/badge/.NET-10.0+-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp)](https://learn.microsoft.com/en-us/dotnet/csharp/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20Native-0078D4?logo=windows)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -112,9 +112,9 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 ![FuelQ Home Dashboard and Live Demo](Assets/screenshot-01.png)
 
 <details>
-<summary><strong>2. Queueing Model Calculator</strong> — Analytical solvers across 12 Kendall models (M/M/1, M/M/s, M/D/1, M/Ek/1, M/G, G/G, M/M/1/K, M/M/s/K, M/M/∞, Priority M/M/1)</summary>
+<summary><strong>2. Queueing Model Calculator</strong> — Analytical solvers across 8 Kendall models (M/M/1, M/M/s, M/G, G/G, M/M/s/K, Priority M/M/1)</summary>
 
-*Analytical solvers across 12 Kendall models (M/M/1, M/M/s, M/D/1, M/Ek/1, M/G/1, M/G/s, G/G/1, G/G/s, M/M/1/K, M/M/s/K, M/M/∞, and Non-Preemptive Cobham Priority M/M/1) with live traffic intensity, utilization, blocking probability P_K, effective arrival rate λ_eff, per-class priority metrics, and stability badges.*
+*Analytical solvers across 8 Kendall models (M/M/1, M/M/s, M/G/1, M/G/s, G/G/1, G/G/s, M/M/s/K, and Non-Preemptive Cobham Priority M/M/1) with live traffic intensity, utilization, blocking probability P_K, effective arrival rate λ_eff, per-class priority metrics, and stability badges.*
 
 ![Queueing Model Calculator](Assets/screenshot-02.png)
 
@@ -153,7 +153,7 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 
 ## 🌟 Key Features
 
-* **Analytical Queueing Solvers:** Exact and approximation solutions for **12 Kendall models**: **M/M/1**, **M/M/s** (Erlang-C), **M/D/1**, **M/E<sub>k</sub>/1**, **M/G/1** (Pollaczek-Khinchine), **M/G/s** (Allen-Cunneen), **G/G/1** (Kingman), **G/G/s**, **M/M/1/K**, **M/M/s/K** (blocking probability `P_K` and `λ_eff`), **M/M/∞**, and **M/M/1 Priority** (Cobham non-preemptive per-class `Wq` and `W`).
+* **Analytical Queueing Solvers:** Exact and approximation solutions for **8 Kendall models**: **M/M/1**, **M/M/s** (Erlang-C), **M/G/1** (Pollaczek-Khinchine), **M/G/s** (Allen-Cunneen), **G/G/1** (Kingman), **G/G/s**, **M/M/s/K** (blocking probability `P_K` and `λ_eff`), and **M/M/1 Priority** (Cobham non-preemptive per-class `Wq` and `W`).
 * **Discrete Event Simulator (DES Simulator page):** Supports **FCFS** (exact Lindley-recursion inverse-transform table), **Non-Preemptive Priority**, and **Preemptive-Resume Priority** (configurable 2 or 3 classes sampled via `R_prio`, with Per-Priority KPI Summary and preemption tracking), optional **finite system capacity `K`** with Balked/Blocked KPI, and **Exponential, Normal, Uniform, Gamma (Erlang-k), and Deterministic** distributions.
 * **Forecourt-Specific Modeling:** Event-list DES for Shell Maskan with a 70/30 motorcycle/car fleet mix (a model parameter) and cash vs. card lane segregation, with shortest-queue pump routing.
 * **Observation Data & Goodness-of-Fit:** 300-vehicle **Group G real field dataset** (default) plus a 320-vehicle synthetic baseline, **flexible CSV loader** (supports full 14-column CSVs as well as minimal 1/2/3-column CSVs with header aliases or timestamp-derived IAT), shift/window filter, IQR outlier detection on service times, and a **Pearson Chi-Square (χ²) Goodness-of-Fit test** (α = 0.05) for **both Inter-Arrival Time and Service Time** against Exponential, Normal, Uniform, and Gamma distributions.
@@ -174,11 +174,7 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 | **M/G/s** | `Wq ≈ [(1 + Cs²) / 2] · Wq(M/M/s)` *(Allen-Cunneen)* | Approximation |
 | **G/G/1** | `Wq ≈ [(Ca² + Cs²) / 2] · [ρ / (1 - ρ)] · (1 / μ)` *(Kingman)* | Heavy-traffic approximation |
 | **G/G/s** | `Wq ≈ [(Ca² + Cs²) / 2] · Wq(M/M/s)` *(Allen-Cunneen)* | Approximation |
-| **M/D/1** | `Lq = ρ² / [2 · (1 - ρ)]` *(Deterministic service, σ = 0)* | Exact closed-form |
-| **M/Ek/1** | `Lq = [(1 + k) / (2k)] · [ρ² / (1 - ρ)]` *(Erlang-k service)* | Exact closed-form |
-| **M/M/1/K** | `P_K = P₀ · aᴷ`, `λ_eff = λ(1 - P_K)`, `Wq = Lq / λ_eff` | Exact finite-capacity |
 | **M/M/s/K** | `P_n = (aⁿ/n!)P₀` (`n < s`), `(aˢ/s!)(a/s)ⁿ⁻ˢ P₀` (`s ≤ n ≤ K`) | Exact finite-capacity |
-| **M/M/∞** | `Lq = 0`, `Wq = 0`, `L = λ/μ`, `W = 1/μ`, `P(n) = e⁻ᵃ aⁿ/n!` | Exact infinite-server |
 | **M/M/1 Priority** | `Wq_k = W₀ / [(1 - σ_{k-1})(1 - σ_k)]`, `W₀ = Σ(λ_j/μ_j²)` *(Cobham NP)* | Exact non-preemptive |
 
 ---
@@ -237,10 +233,10 @@ The calculation and simulation logic has an automated verification suite that ne
 dotnet run --project Tests/FuelQ.Tests
 ```
 
-It prints `PASS` / `FAIL` for each check and ends with a summary (**112 checks**, exit code 0 means everything passed). The checks cover:
+It prints `PASS` / `FAIL` for each check and ends with a summary (**103 checks**, exit code 0 means everything passed). The checks cover:
 
-* all 12 analytical formulas (including `M/M/1/K`, `M/M/s/K`, `M/M/∞`, and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
-* the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, `M/D/1`, finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;
+* all 8 analytical formulas (including `M/M/s/K` and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
+* the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, deterministic service (`M/G/1` with σ = 0), finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;
 * inverse-transform samplers, flexible CSV ingestion (14-column and minimal CSVs), IQR outliers, and Inter-Arrival / Service Time χ² goodness-of-fit tests;
 * the numbers quoted on the Audit page, which must match what the code actually computes.
 

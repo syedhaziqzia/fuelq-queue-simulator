@@ -20,7 +20,7 @@
                 <TextBlock Text="The same forecourt seen through every model at once: which predicts longer waits, and how fast the queue blows up as pumps get busy."
                            Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,3,0,14"/>
                 <controls:StepGuide Margin="0,0,0,4"
-                                    Steps="Enter the site :: Arrival rate λ and fueling rate μ (per minute), pumps, and how much fueling times vary.|Run the comparison :: Six formula models and one forecourt simulation are computed side by side.|Read the curve :: The chart shows the queue exploding as utilization ρ nears 100%."/>
+                                    Steps="Enter the site :: Arrival rate λ and fueling rate μ (per minute), pumps, and how much fueling times vary.|Run the comparison :: Analytical models (M/M/1, M/G/1, M/M/c) and one forecourt simulation are computed side by side.|Read the curve :: The chart shows the queue exploding as utilization ρ nears 100%."/>
             </StackPanel>
         </Border>
 
@@ -33,7 +33,6 @@
                 Padding="16,12">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
@@ -60,12 +59,7 @@
                                Foreground="{StaticResource TextSecondary}"/>
                     <TextBox x:Name="TbSigma" Text="0.45"/>
                 </StackPanel>
-                <StackPanel Grid.Column="4" Margin="4,0,8,0">
-                    <TextBlock Text="ERLANG SHAPE (K) phases" FontSize="8.5" FontWeight="Bold"
-                               Foreground="{StaticResource TextSecondary}"/>
-                    <TextBox x:Name="TbK" Text="3"/>
-                </StackPanel>
-                <Button x:Name="BtnRunComparison" Grid.Column="5" Style="{StaticResource PrimaryButton}"
+                <Button x:Name="BtnRunComparison" Grid.Column="4" Style="{StaticResource PrimaryButton}"
                         Content="▶  Run Model Comparison"
                         Click="RunComparison_Click"
                         VerticalAlignment="Bottom" Margin="8,0,0,0"/>

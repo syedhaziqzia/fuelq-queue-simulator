@@ -23,17 +23,11 @@ t.Section("Analytical queue formulas");
     t.Near("—", "M/M/3 λ=2, μ=1 → Erlang-C Pw = 0.4444", mms.Pwait, 4.0 / 9.0, 1e-4);
     t.Near("—", "M/M/3 λ=2, μ=1 → Lq = 0.8889", mms.Lq, 8.0 / 9.0, 1e-4);
 
-    var md1 = MD1Calculator.Calculate(1.8, 1 / 2.2).Metrics!;
+    var mg1Zero = MG1Calculator.Calculate(1.8, 2.2, 0.0).Metrics!;
     var mg1 = MG1Calculator.Calculate(1.8, 2.2, 0.45 * 0.45).Metrics!;
     t.Near("F8", "M/G/1 with σ = 0.45 min uses Var = σ² → Wq = 2.025 min", mg1.Wq, 2.0250, 1e-3);
-    t.True("F8", "M/G/1 (σ = 0.45) no longer collapses to M/D/1", mg1.Wq > md1.Wq * 1.5,
-        $"M/G/1 Wq = {mg1.Wq:F3}, M/D/1 Wq = {md1.Wq:F3}");
-
-    // M/E3/1 takes the mean service TIME; the comparison page once passed μ instead (ρ = 1.8 × 2.2 → "unstable")
-    var mek = MEk1Calculator.Calculate(1.8, 1 / 2.2, 3).Metrics!;
-    t.Near("—", "M/E3/1 λ=1.8, μ=2.2 → Lq = (4/6)·ρ²/(1−ρ) = 2.454", mek.Lq, 2.0 / 3.0 * Math.Pow(1.8 / 2.2, 2) / (1 - 1.8 / 2.2), 1e-9);
-    string cmpSrc = File.ReadAllText(Path.Combine(RepoRoot(), "Views", "ModelComparisonView.xaml.cs"));
-    t.True("—", "Model Comparison passes 1/μ (mean service time) to M/Eₖ/1", cmpSrc.Contains("MEk1Calculator.Calculate(lambda, 1.0 / mu, k)"));
+    t.True("F8", "M/G/1 (σ = 0.45) has significantly higher wait than zero-variance M/G/1 (σ = 0)", mg1.Wq > mg1Zero.Wq * 1.5,
+        $"M/G/1 Wq = {mg1.Wq:F3}, M/G/1(σ=0) Wq = {mg1Zero.Wq:F3}");
 
     var err = MMsCalculator.Calculate(1, 1, 51).Error ?? "";
     t.True("F18", "s > 50 error is not labelled 'UNSTABLE'", !err.Contains("UNSTABLE"), err);
@@ -219,27 +213,20 @@ t.Section("Forecourt simulator");
         sim.Logs.Where(l => l.EventType == "Queued").All(l => l.Notes.Contains("ahead")));
 }
 
-// ── New analytical calculators (M/M/1/K, M/M/s/K, M/M/∞, Priority M/M/1) ──
+// ── Extended analytical calculators (M/M/s/K, Priority M/M/1) ──
 t.Section("Extended analytical calculators");
 {
-    // M/M/1/K with ρ = 1 (λ = μ = 2, K = 5) → uniform P(n) = 1/6, L = K/2 = 2.5
-    var mm1kEq = MM1KCalculator.Calculate(2.0, 2.0, 5).Metrics!;
-    t.Near("EXT", "M/M/1/5 (ρ=1): P0 = P_K = 1/6", mm1kEq.BlockingProbability, 1.0 / 6.0, 1e-9);
-    t.Near("EXT", "M/M/1/5 (ρ=1): L = K/2 = 2.5", mm1kEq.L, 2.5, 1e-9);
-    t.Near("EXT", "M/M/1/5 (ρ=1): λ_eff = λ(1−P_K) = 5/3", mm1kEq.EffectiveLambda, 5.0 / 3.0, 1e-9);
+    // M/M/s/K with s = 1, ρ = 1 (λ = μ = 2, K = 5) → uniform P(n) = 1/6, L = K/2 = 2.5
+    var mmsk1Eq = MMsKCalculator.Calculate(2.0, 2.0, 1, 5).Metrics!;
+    t.Near("EXT", "M/M/1/5 via MMsKCalculator (ρ=1): P0 = P_K = 1/6", mmsk1Eq.BlockingProbability, 1.0 / 6.0, 1e-9);
+    t.Near("EXT", "M/M/1/5 via MMsKCalculator (ρ=1): L = K/2 = 2.5", mmsk1Eq.L, 2.5, 1e-9);
+    t.Near("EXT", "M/M/1/5 via MMsKCalculator (ρ=1): λ_eff = λ(1−P_K) = 5/3", mmsk1Eq.EffectiveLambda, 5.0 / 3.0, 1e-9);
 
-    // M/M/1/K textbook: λ = 2, μ = 3, K = 4 (a = 2/3)
-    // P0 = (1 - 2/3) / (1 - (2/3)^5) = (1/3) / (211/243) = 81/211
-    // P4 = (81/211) * (16/81) = 16/211
-    var mm1k = MM1KCalculator.Calculate(2.0, 3.0, 4).Metrics!;
-    t.Near("EXT", "M/M/1/4 (λ=2, μ=3): P0 = 81/211", mm1k.P0, 81.0 / 211.0, 1e-9);
-    t.Near("EXT", "M/M/1/4 (λ=2, μ=3): P_K = 16/211", mm1k.BlockingProbability, 16.0 / 211.0, 1e-9);
-    t.Near("EXT", "M/M/1/4: Σ n·P(n) equals L", SumNPn(mm1k), mm1k.L, 1e-9);
-
-    // M/M/s/K with s = 1 must match M/M/1/K identically
+    // M/M/s/K with s = 1 textbook: λ = 2, μ = 3, K = 4 (a = 2/3)
     var mmsk1 = MMsKCalculator.Calculate(2.0, 3.0, 1, 4).Metrics!;
-    t.Near("EXT", "M/M/1/4 via MMsKCalculator matches MM1KCalculator (L)", mmsk1.L, mm1k.L, 1e-9);
-    t.Near("EXT", "M/M/1/4 via MMsKCalculator matches MM1KCalculator (P_K)", mmsk1.BlockingProbability, mm1k.BlockingProbability, 1e-9);
+    t.Near("EXT", "M/M/1/4 via MMsKCalculator (λ=2, μ=3): P0 = 81/211", mmsk1.P0, 81.0 / 211.0, 1e-9);
+    t.Near("EXT", "M/M/1/4 via MMsKCalculator (λ=2, μ=3): P_K = 16/211", mmsk1.BlockingProbability, 16.0 / 211.0, 1e-9);
+    t.Near("EXT", "M/M/1/4 via MMsKCalculator: Σ n·P(n) equals L", SumNPn(mmsk1), mmsk1.L, 1e-9);
 
     // M/M/2/4 textbook: λ = 2, μ = 1 (a = 2, ρ = 1)
     // Unnormalized weights: c0=1, c1=2, c2=2, c3=2, c4=2 → sum = 9 → P0 = 1/9, P4 = 2/9
@@ -250,14 +237,6 @@ t.Section("Extended analytical calculators");
     t.Near("EXT", "M/M/2/4 (λ=2, μ=1): L = 20/9", mmsk2.L, 20.0 / 9.0, 1e-9);
     t.Near("EXT", "M/M/2/4 (λ=2, μ=1): Lq = 2/3", mmsk2.Lq, 2.0 / 3.0, 1e-9);
     t.Near("EXT", "M/M/2/4: Σ n·P(n) equals L", SumNPn(mmsk2), mmsk2.L, 1e-9);
-
-    // M/M/∞: λ = 6, μ = 2 → a = 3, L = 3, W = 0.5, Lq = 0, Wq = 0, P0 = e^-3
-    var mminf = MMInfCalculator.Calculate(6.0, 2.0).Metrics!;
-    t.Near("EXT", "M/M/∞ (λ=6, μ=2): L = 3.0", mminf.L, 3.0, 1e-9);
-    t.Near("EXT", "M/M/∞ (λ=6, μ=2): W = 0.5", mminf.W, 0.5, 1e-9);
-    t.True("EXT", "M/M/∞: Lq = 0 and Wq = 0", mminf.Lq == 0.0 && mminf.Wq == 0.0);
-    t.Near("EXT", "M/M/∞ (λ=6, μ=2): P0 = e⁻³", mminf.P0, Math.Exp(-3.0), 1e-9);
-    t.Near("EXT", "M/M/∞: Σ n·P(n) equals L", SumNPn(mminf), mminf.L, 1e-6);
 
     // Non-preemptive Cobham M/M/1 Priority: λ = 0.8, μ = 1.0, 2 equal classes (λ1=0.4, λ2=0.4)
     // W0 = ρ/μ = 0.8; σ1 = 0.4, σ2 = 0.8
@@ -327,15 +306,15 @@ t.Section("Priority DES, Deterministic & Finite Capacity K");
     t.Near("PRIO", "Preemptive-resume conserves total server busy work (ρ·T = Σ S)",
         busyFromUtil, sumService, 0.005 * sumService);
 
-    // 3. Deterministic service (M/D/1)
-    var md1Sim = GeneralDESimulator.Run(new DESSimConfig(
+    // 3. Deterministic service (M/G/1 with σ = 0)
+    var detSim = GeneralDESimulator.Run(new DESSimConfig(
         1, TimeUnitType.Minutes, 20_000, 1e9, 11,
         new DistConfig(DistType.Exponential, 1.25),
         new DistConfig(DistType.Deterministic, 1.0)));
-    var md1Theo = MD1Calculator.Calculate(0.8, 1.0).Metrics!;
-    t.Near("EXT", "M/D/1 DES Wq matches theory (2.0) within 10%", md1Sim.AvgWaitingTime, md1Theo.Wq, 0.10 * md1Theo.Wq);
-    t.True("EXT", "M/D/1 theoretical comparison labels M/D/1",
-        md1Sim.ComparisonRows.Any(r => r.MetricName.Contains("M/D/1")));
+    var detTheo = MG1Calculator.Calculate(0.8, 1.0, 0.0).Metrics!;
+    t.Near("EXT", "Deterministic service DES Wq matches M/G/1(σ=0) theory (2.0) within 10%", detSim.AvgWaitingTime, detTheo.Wq, 0.10 * detTheo.Wq);
+    t.True("EXT", "Deterministic service theoretical comparison labels M/G/1",
+        detSim.ComparisonRows.Any(r => r.MetricName.Contains("M/G/1")));
 
     // 4. Finite capacity K (M/M/1/4, λ = 2, μ = 3 → P_K = 16/211 ≈ 7.58%)
     var mm1kSim = GeneralDESimulator.Run(new DESSimConfig(

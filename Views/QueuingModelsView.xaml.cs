@@ -26,22 +26,18 @@ public partial class QueuingModelsView : UserControl
     {
         ["MM1"]     = "M/M/1 · Single server. Poisson arrivals + Exponential service (both fixed). Exact formula: Lq = ρ²/(1−ρ).",
         ["MMS"]     = "M/M/s · Multi-server (s parallel pumps). Poisson arrivals + Exponential service. Exact Erlang-C formulas for P₀ and Pw.",
-        ["MD1"]     = "M/D/1 · Single server with Deterministic (constant) service time D = 1/μ (σ = 0). Exact P-K special case: Lq = ρ²/[2(1−ρ)] (half of M/M/1).",
-        ["MEK1"]    = "M/Ek/1 · Single server with Erlang-k service distribution (k phases, Cs² = 1/k). Exact formula: Lq = [(1+k)/(2k)] · ρ²/(1−ρ).",
         ["MG1"]     = "M/G/1 · Single server. Poisson arrivals + General service distribution (Uniform / Normal). Exact Pollaczek-Khinchine formula.",
         ["MGS"]     = "M/G/s · Multi-server. Poisson arrivals + General service distribution. Allen-Cunneen approximation: Wq ≈ [(1 + Cs²)/2] × Wq(M/M/s).",
         ["GG1"]     = "G/G/1 · Single server. General arrivals + General service. Kingman approximation: Wq ≈ [(Ca² + Cs²)/2] × [ρ/(1−ρ)] × E[S].",
         ["GGS"]     = "G/G/s · Multi-server. General arrivals + General service. Allen-Cunneen approximation: Wq ≈ [(Ca² + Cs²)/2] × Wq(M/M/s).",
-        ["MM1K"]    = "M/M/1/K · Single server with finite system capacity K. Always stable; arrivals finding n = K are blocked with probability P_K (λ_eff = λ(1−P_K)).",
         ["MMSK"]    = "M/M/s/K · Multi-server (s pumps) with finite system capacity K (K ≥ s). Always stable; shows blocking probability P_K and effective arrival rate λ_eff.",
-        ["MMINF"]   = "M/M/∞ · Infinite-server (ample servers / self-service). Always stable with zero queue wait (Lq = 0, Wq = 0, L = λ/μ, P(n) = Poisson(λ/μ)).",
         ["MM1PRIO"] = "M/M/1 Priority (Cobham Non-Preemptive) · Single server with priority classes (P1 highest). Computes exact per-class Wq_k, W_k and overall weighted averages."
     };
 
     private Button[] AllTabButtons =>
     [
-        BtnMM1, BtnMMS, BtnMD1, BtnMEK1, BtnMG1, BtnMGS,
-        BtnGG1, BtnGGS, BtnMM1K, BtnMMSK, BtnMMINF, BtnMM1PRIO
+        BtnMM1, BtnMMS, BtnMG1, BtnMGS,
+        BtnGG1, BtnGGS, BtnMMSK, BtnMM1PRIO
     ];
 
     public QueuingModelsView()
@@ -81,8 +77,7 @@ public partial class QueuingModelsView : UserControl
         bool isMulti = _currentModel is "MMS" or "MGS" or "GGS" or "MMSK";
         PanelServers.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
 
-        PanelErlangK.Visibility = _currentModel == "MEK1" ? Visibility.Visible : Visibility.Collapsed;
-        PanelCapacityK.Visibility = _currentModel is "MM1K" or "MMSK" ? Visibility.Visible : Visibility.Collapsed;
+        PanelCapacityK.Visibility = _currentModel == "MMSK" ? Visibility.Visible : Visibility.Collapsed;
         PanelCalcPriority.Visibility = _currentModel == "MM1PRIO" ? Visibility.Visible : Visibility.Collapsed;
 
         bool arrChoosable = _currentModel is "GG1" or "GGS";
@@ -93,12 +88,7 @@ public partial class QueuingModelsView : UserControl
         PanelServiceChoice.Visibility = svcChoosable ? Visibility.Visible : Visibility.Collapsed;
         PanelServiceFixed.Visibility = svcChoosable ? Visibility.Collapsed : Visibility.Visible;
 
-        TxtServiceFixedLabel.Text = _currentModel switch
-        {
-            "MD1"  => "🔒 Deterministic Service Time (Constant D = 1/μ — Fixed Cs = 0.0)",
-            "MEK1" => "🔒 Erlang-k Service Distribution (k phases — Cs = 1/√k)",
-            _      => "🔒 Exponential Service Distribution (Fixed Cs = 1.0)"
-        };
+        TxtServiceFixedLabel.Text = "🔒 Exponential Service Distribution (Fixed Cs = 1.0)";
 
         UpdateDistFields();
     }
@@ -171,7 +161,6 @@ public partial class QueuingModelsView : UserControl
         RbServiceMean.IsChecked = true;
         TbServiceVal.Text = "2";
         TbNumServers.Text = "2";
-        TbErlangK.Text = "3";
         TbCapacityK.Text = "10";
 
         RbCalcPrio3.IsChecked = true;
@@ -285,25 +274,22 @@ public partial class QueuingModelsView : UserControl
         TbServiceVal.IsReadOnly = svcDist == 1;
         UpdateHints(arrDist == 1, svcDist == 1);
 
-        // Parse Servers, Erlang k, Capacity K
+        // Parse Servers and Capacity K
         int s = int.TryParse(TbNumServers.Text, out int svrs) ? Math.Max(1, svrs) : 1;
-        if (_currentModel is "MM1" or "MD1" or "MEK1" or "MG1" or "GG1" or "MM1K" or "MM1PRIO") s = 1;
+        if (_currentModel is "MM1" or "MG1" or "GG1" or "MM1PRIO") s = 1;
 
-        int erlangK = int.TryParse(TbErlangK.Text, out int ek) ? ek : 3;
         int capK = int.TryParse(TbCapacityK.Text, out int ck) ? ck : 10;
 
-        bool alwaysStable = _currentModel is "MM1K" or "MMSK" or "MMINF";
+        bool alwaysStable = _currentModel == "MMSK";
         double a = lambda / mu;
-        double rho = _currentModel == "MMINF" ? 0.0 : lambda / (s * mu);
+        double rho = lambda / (s * mu);
 
         TxtDerivedLambda.Text = $"{lambda:F4} /{unit}";
         TxtDerivedMu.Text = $"{mu:F4} /{unit}";
         TxtDerivedA.Text = $"{a:F4} Erlangs";
-        TxtDerivedRho.Text = _currentModel == "MMINF" ? "0.0% (∞)" : $"{rho * 100:F1}%";
+        TxtDerivedRho.Text = $"{rho * 100:F1}%";
 
-        TxtRhoTitle.Text = _currentModel == "MMINF"
-            ? "UTILIZATION (∞ SERVERS)"
-            : s > 1 ? "UTILIZATION (ρ = λ/(s·μ))" : "UTILIZATION (ρ = λ/μ)";
+        TxtRhoTitle.Text = s > 1 ? "UTILIZATION (ρ = λ/(s·μ))" : "UTILIZATION (ρ = λ/μ)";
         TxtDerivedRho.Foreground = (!alwaysStable && rho >= 1.0) ? (Brush)FindResource("StatusRedText")
                                  : rho > 0.85 ? (Brush)FindResource("AccentOrange")
                                  : (Brush)FindResource("StatusGreenText");
@@ -320,12 +306,6 @@ public partial class QueuingModelsView : UserControl
             case "MMS":
                 (metrics, error) = MMsCalculator.Calculate(lambda, mu, s);
                 break;
-            case "MD1":
-                (metrics, error) = MD1Calculator.Calculate(lambda, 1.0 / mu);
-                break;
-            case "MEK1":
-                (metrics, error) = MEk1Calculator.Calculate(lambda, 1.0 / mu, erlangK);
-                break;
             case "MG1":
                 (metrics, error) = MG1Calculator.Calculate(lambda, mu, svcVar);
                 break;
@@ -338,14 +318,8 @@ public partial class QueuingModelsView : UserControl
             case "GGS":
                 (metrics, error) = GGsCalculator.Calculate(lambda, mu, s, arrVar, svcVar);
                 break;
-            case "MM1K":
-                (metrics, error) = MM1KCalculator.Calculate(lambda, mu, capK);
-                break;
             case "MMSK":
                 (metrics, error) = MMsKCalculator.Calculate(lambda, mu, s, capK);
-                break;
-            case "MMINF":
-                (metrics, error) = MMInfCalculator.Calculate(lambda, mu);
                 break;
             case "MM1PRIO":
                 {
@@ -427,25 +401,20 @@ public partial class QueuingModelsView : UserControl
             MetricLambdaEff.Text = $"{metrics.EffectiveLambda:F4}";
             MetricLambdaEffUnit.Text = $"vehicles / {unit} admitted = λ(1 − P_K)";
         }
-        else if (metrics.IsInfiniteServer)
-        {
-            TxtStabilityTitle.Text = $"✓ INFINITE-SERVER STEADY STATE  (Mean busy servers L = {metrics.L:F2})";
-            TxtStabilityDetail.Text = "Every arriving vehicle enters service immediately with zero queue wait (Wq = 0, Lq = 0).";
-        }
         else
         {
             TxtStabilityTitle.Text = $"✓ SYSTEM STABLE  (ρ = {metrics.Rho * 100:F1}% < 1.0)";
             TxtStabilityDetail.Text = $"Operating with steady-state equilibrium. Off-load capacity: {(1.0 - metrics.Rho) * 100:F1}%.";
         }
 
-        TxtDerivedRho.Text = metrics.IsInfiniteServer ? "0.0% (∞)" : $"{metrics.Rho * 100:F1}%";
+        TxtDerivedRho.Text = $"{metrics.Rho * 100:F1}%";
 
         MetricLambda.Text = $"{metrics.Lambda:F4}";
         MetricLambdaUnit.Text = $"vehicles / {unit}";
         MetricMu.Text = $"{metrics.Mu:F4}";
         MetricMuUnit.Text = $"vehicles / {unit}";
         MetricA.Text = $"{metrics.TrafficIntensity:F4}";
-        MetricRho.Text = metrics.IsInfiniteServer ? "0.0%" : $"{metrics.Rho * 100:F1}%";
+        MetricRho.Text = $"{metrics.Rho * 100:F1}%";
         MetricP0.Text = $"{metrics.P0 * 100:F1}%";
         MetricPw.Text = $"{metrics.Pwait * 100:F1}%";
         MetricLq.Text = $"{metrics.Lq:F4}";
@@ -462,10 +431,9 @@ public partial class QueuingModelsView : UserControl
             TxtCalcPrioritySummary.Text = $"Mean residual service W₀ = {prioMetrics.MeanResidualServiceW0:F4} {unit} · Overall weighted Wq = {metrics.Wq:F4} {unit}, W = {metrics.W:F4} {unit} (Kleinrock conservation holds).";
         }
 
-        string serversDesc = metrics.IsInfiniteServer ? "∞" : metrics.S.ToString();
         string capDesc = metrics.CapacityK > 0 ? $"  |  K = {metrics.CapacityK}" : string.Empty;
         TxtFormulaBreakdown.Text = metrics.FormulaUsed;
-        TxtFormulaDetails.Text = $"Model: {metrics.ModelName}  |  Ca = {metrics.Ca:F3}  |  Cs = {metrics.Cs:F3}  |  Servers = {serversDesc}{capDesc}";
+        TxtFormulaDetails.Text = $"Model: {metrics.ModelName}  |  Ca = {metrics.Ca:F3}  |  Cs = {metrics.Cs:F3}  |  Servers = {metrics.S}{capDesc}";
 
         // State Probabilities
         TxtPnUnavailable.Visibility = metrics.HasExactStateProbabilities ? Visibility.Collapsed : Visibility.Visible;
@@ -475,9 +443,7 @@ public partial class QueuingModelsView : UserControl
             return;
         }
 
-        int maxN = metrics.CapacityK > 0 ? Math.Min(metrics.CapacityK, 25)
-                 : metrics.IsInfiniteServer ? 15
-                 : 10;
+        int maxN = metrics.CapacityK > 0 ? Math.Min(metrics.CapacityK, 25) : 10;
 
         var probRows = new List<StateProbabilityRow>();
         double cum = 0;
