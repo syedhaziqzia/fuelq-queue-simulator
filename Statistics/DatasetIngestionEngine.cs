@@ -8,7 +8,7 @@ namespace FuelQ.Statistics;
 
 /// <summary>
 /// Manages the Shell Maskan observation dataset:
-/// generates a 320-row SYNTHETIC baseline (Exp(2.8/min) inter-arrivals,
+/// generates a 300-row SYNTHETIC baseline (deliberately bursty arrivals and bimodal service times),
 /// uniform service times) and supports loading real field CSVs via file path.
 /// The synthetic baseline is not field data: a χ² test on it only
 /// demonstrates the method, it does not validate the site.

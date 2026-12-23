@@ -391,10 +391,10 @@
 
                             <Border Background="#0E0D0B" BorderBrush="#2E2A23" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                                 <TextBlock TextWrapping="Wrap" FontFamily="Consolas" FontSize="11.5" Foreground="#DDD5C7" LineHeight="17">
-                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Add the Empirical Data module supporting both our 320-record synthetic baseline and a flexible field CSV loader (full 14-column CSVs or minimal 1/2/3-column CSVs with header aliases, headerless numeric detection, and timestamp-derived IAT). Apply Tukey's IQR method to flag outlier service times. Expand Pearson Chi-Square Goodness-of-Fit testing (α = 0.05) to cover both Inter-Arrival Time and Service Time against Exponential, Normal, Uniform, and Gamma distributions.&quot;"/>
+                                    <Run Foreground="{StaticResource AccentCyanBrush}" Text="Prompt: "/><Run Text="&quot;Add the Empirical Data module supporting both our 300-record synthetic baseline and a flexible field CSV loader (full 14-column CSVs or minimal 1/2/3-column CSVs with header aliases, headerless numeric detection, and timestamp-derived IAT). Apply Tukey's IQR method to flag outlier service times. Expand Pearson Chi-Square Goodness-of-Fit testing (α = 0.05) to cover Inter-Arrival Time, Arrivals/min (Poisson), and Service Time against Exponential, Normal, Uniform, Gamma, and Poisson distributions.&quot;"/>
                                 </TextBlock>
                             </Border>
-                            <TextBlock Text="Result: EmpiricalDataView, DatasetIngestionEngine.cs (flexible CSV loader + 320-row synthetic baseline), ChiSquareGoodnessOfFit.cs (IAT &amp; Service Time across 4 distributions), and OutlierDetector.cs." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                            <TextBlock Text="Result: EmpiricalDataView, DatasetIngestionEngine.cs (flexible CSV loader + 300-row synthetic baseline), ChiSquareGoodnessOfFit.cs (IAT, Poisson Arrivals/min &amp; Service Time across 5 distributions), and OutlierDetector.cs." FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                         </StackPanel>
                     </Border>
 
