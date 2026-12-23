@@ -23,7 +23,7 @@
                 <TextBlock Text="Every formula assumes vehicles arrive at random. This page checks that assumption against arrival records."
                            Foreground="{StaticResource TextSecondary}" FontSize="13" Margin="0,0,0,14"/>
                 <controls:StepGuide Margin="0,0,0,14"
-                                    Steps="Get data :: Generate the 320-row synthetic baseline, or load a real CSV from the site.|Flag odd service times :: The IQR rule marks fueling times that are far from the rest.|Run the χ² test :: Do the gaps between arrivals match an exponential (random) pattern?"/>
+                                    Steps="Get data :: Use the 300-row Group G field data, load a CSV from the site, or compare with the 300-row synthetic baseline.|Flag odd service times :: The IQR rule marks fueling times that are far from the rest.|Run the χ² test :: Do arrivals and service times match theoretical queuing distributions?"/>
                 <WrapPanel>
                     <Button Style="{StaticResource SecondaryButton}"
                             Content="1 · Group G Field Data (300)"
@@ -32,7 +32,7 @@
                             Content="1 · Load a CSV…"
                             Click="BrowseCsv_Click" Margin="0,0,8,6"/>
                     <Button Style="{StaticResource SecondaryButton}"
-                            Content="Synthetic baseline (320)"
+                            Content="Synthetic baseline (300)"
                             Click="GenerateBaseline_Click" Margin="0,0,8,6"/>
                     <Button Style="{StaticResource SecondaryButton}"
                             Content="2 · Flag odd service times"

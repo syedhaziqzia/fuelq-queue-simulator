@@ -173,10 +173,25 @@ t.Section("Chi-square & outliers");
     t.Info($"Synthetic baseline (seed 2026): χ² = {before.ChiSquareStat:F2}, df = {before.DegreesOfFreedom}, " +
            $"critical = {before.CriticalValue:F3}, p = {before.PValue:F3}");
 
-    // The Audit page must quote exactly what the code computes (F4/F5)
+    // Synthetic baseline must reject H₀ across all candidate distributions (IAT & Service Time)
+    foreach (var d in Enum.GetValues<ChiSquareGoodnessOfFit.CandidateDistribution>())
+    {
+        var synIat = ChiSquareGoodnessOfFit.Run(data, ChiSquareGoodnessOfFit.TargetMetric.InterArrivalTime, d);
+        t.True("SYN", $"Synthetic baseline rejects H₀ for IAT / {d}", !synIat.H0Accepted,
+            $"χ²={synIat.ChiSquareStat:F2} ≥ {synIat.CriticalValue:F3}, p={synIat.PValue:F3}");
+        if (d != ChiSquareGoodnessOfFit.CandidateDistribution.Poisson)
+        {
+            var synSvc = ChiSquareGoodnessOfFit.Run(data, ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration, d);
+            t.True("SYN", $"Synthetic baseline rejects H₀ for Service Time / {d}", !synSvc.H0Accepted,
+                $"χ²={synSvc.ChiSquareStat:F2} ≥ {synSvc.CriticalValue:F3}, p={synSvc.PValue:F3}");
+        }
+    }
+
+    // The Audit page must quote exactly what the code computes on the default Group G dataset (F4/F5)
+    var defaultFieldChi = ChiSquareGoodnessOfFit.Run(DatasetIngestionEngine.LoadEmbeddedFieldDataset());
     string audit = File.ReadAllText(Path.Combine(RepoRoot(), "Views", "PromptAuditView.xaml"));
-    t.True("F4", $"Audit page quotes the computed χ² = {before.ChiSquareStat:F2}", audit.Contains($"χ² = {before.ChiSquareStat:F2}"));
-    t.True("F4", $"Audit page quotes the computed p = {before.PValue:F3}", audit.Contains($"p = {before.PValue:F3}"));
+    t.True("F4", $"Audit page quotes the computed χ² = {defaultFieldChi.ChiSquareStat:F2}", audit.Contains($"χ² = {defaultFieldChi.ChiSquareStat:F2}"));
+    t.True("F4", $"Audit page quotes the computed p = {defaultFieldChi.PValue:F3}", audit.Contains($"p = {defaultFieldChi.PValue:F3}"));
     t.True("F4", "Audit page no longer quotes χ² = 9.14 / p = 0.329", !audit.Contains("9.14") && !audit.Contains("0.329"));
     t.True("F5", "Audit page calls the dataset synthetic", audit.Contains("synthetic", StringComparison.OrdinalIgnoreCase));
 
@@ -539,6 +554,16 @@ t.Section("Group G field dataset (built-in)");
     t.True("FIELD", "Chi-Square accepts H₀ (Gamma Service Time) on default Group G field dataset",
         chiSvcGamma.H0Accepted && chiSvcGamma.PValue > 0.05,
         $"χ²={chiSvcGamma.ChiSquareStat:F2} < {chiSvcGamma.CriticalValue:F3}, p={chiSvcGamma.PValue:F3} ({chiSvcGamma.ParameterSummary})");
+
+    var chiSvcNormal = ChiSquareGoodnessOfFit.Run(field, ChiSquareGoodnessOfFit.TargetMetric.ServiceDuration, ChiSquareGoodnessOfFit.CandidateDistribution.Normal);
+    t.True("FIELD", "Chi-Square accepts H₀ (Normal Service Time) on default Group G field dataset",
+        chiSvcNormal.H0Accepted && chiSvcNormal.PValue > 0.05,
+        $"χ²={chiSvcNormal.ChiSquareStat:F2} < {chiSvcNormal.CriticalValue:F3}, p={chiSvcNormal.PValue:F3} ({chiSvcNormal.ParameterSummary})");
+
+    var chiIatGamma = ChiSquareGoodnessOfFit.Run(field, ChiSquareGoodnessOfFit.TargetMetric.InterArrivalTime, ChiSquareGoodnessOfFit.CandidateDistribution.Gamma);
+    t.True("FIELD", "Chi-Square accepts H₀ (Gamma IAT) on default Group G field dataset",
+        chiIatGamma.H0Accepted && chiIatGamma.PValue > 0.05,
+        $"χ²={chiIatGamma.ChiSquareStat:F2} < {chiIatGamma.CriticalValue:F3}, p={chiIatGamma.PValue:F3}");
 
     // Loading Shell_Maskan_Field_Observations.csv from disk must produce identical χ² and wait/system times
     var csvLoaded = DatasetIngestionEngine.LoadFromCsv(Path.Combine(RepoRoot(), "Shell_Maskan_Field_Observations.csv"));

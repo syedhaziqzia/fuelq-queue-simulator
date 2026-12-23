@@ -614,7 +614,7 @@
                     </StackPanel>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondary}" LineHeight="18">
                         <Run Text="H₀: Vehicle inter-arrival times follow an Exponential distribution (Poisson arrivals). The models assume λ ≈ 2.8 vehicles/minute at peak.&#10;&#10;"/>
-                        <Run Text="Demonstration: Pearson Chi-Square Goodness-of-Fit on the 320-record synthetic baseline dataset (generated from Exp(λ = 2.8/min), seed 2026), 10 equal-probability bins (df = 8, α = 0.05). Computed χ² = 14.69 &lt; critical 15.507 (p = 0.066), so H₀ is not rejected, but only narrowly. Because this data was generated as exponential, the test demonstrates the method; it does not validate the real site. Load real observations with Browse CSV on the Empirical Data page to test the site itself."/>
+                        <Run Text="Empirical Validation: Pearson Chi-Square Goodness-of-Fit on the 300-observation Group G field dataset (10 equal-probability bins, df = 8, α = 0.05). Computed χ² = 6.67 &lt; critical 15.507 (p = 0.573), so H₀ is not rejected for Exponential inter-arrivals (and Poisson arrivals/min, p = 0.581). By contrast, the 300-row synthetic baseline deliberately uses bursty/inconsistent arrivals and bimodal service times so H₀ is rejected across all candidate distributions, demonstrating the test's ability to catch non-stationary or inconsistent data."/>
                     </TextBlock>
                 </StackPanel>
             </Border>

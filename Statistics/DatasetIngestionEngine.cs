@@ -28,8 +28,9 @@ public static class DatasetIngestionEngine
         GroupGFieldDataset.Create();
 
     /// <summary>
-    /// Generates 320 synthetic but realistic observation rows and saves them to disk.
-    /// Fleet mix: 70% Motorbikes (25–45 s cash) / 30% Passenger Cars (60–120 s POS/cash blend).
+    /// Generates 300 synthetic baseline rows (deliberately bursty arrivals and sharply bimodal
+    /// service times so all Chi-Square H0 tests reject) using the same 11-column schema as
+    /// Group G field data, and saves them to disk.
     /// </summary>
     public static List<ForecourtObservationRecord> GenerateAndSave(int seed = 2026)
     {
@@ -38,67 +39,70 @@ public static class DatasetIngestionEngine
         return records;
     }
 
-    /// <summary>Generate 320 records in memory without saving.</summary>
+    /// <summary>Generate 300 inconsistent synthetic baseline records in memory without saving.</summary>
     public static List<ForecourtObservationRecord> Generate(int seed = 2026)
     {
-        var rng    = new Random(seed);
-        var exp    = new ExponentialDistribution(2.8 / 60.0); // λ = 2.8 veh/min → per-second rate
-        var records = new List<ForecourtObservationRecord>(320);
+        var rng = new Random(seed);
+        var records = new List<ForecourtObservationRecord>(300);
 
-        double clockSec = 17 * 3600.0; // session starts 17:00:00 (peak hour)
+        (string Name, int Count, double StartSec)[] shifts =
+        [
+            ("Morning",   43,  10 * 3600.0 + 15 * 60.0),
+            ("Afternoon", 100, 14 * 3600.0 + 10 * 60.0),
+            ("Evening",   107, 17 * 3600.0 + 5 * 60.0),
+            ("Night",     50,  20 * 3600.0 + 30 * 60.0)
+        ];
 
-        for (int i = 0; i < 320; i++)
+        int id = 1;
+        foreach (var (shiftName, count, startSec) in shifts)
         {
-            double iat = Math.Max(0.5, exp.Sample(rng));
-            clockSec += iat;
+            double clockSec = startSec;
+            double[] serverFree = [startSec, startSec, startSec, startSec];
 
-            bool   isBike = rng.NextDouble() < 0.70;
-            string vtype  = isBike ? "Bike" : "Car";
-
-            double svcDuration;
-            string payment;
-
-            if (isBike)
+            for (int j = 0; j < count; j++)
             {
-                svcDuration = 25.0 + rng.NextDouble() * 20.0; // 25–45 s
-                payment     = "Cash";
+                // Bursty / clustered arrivals: 5 rapid arrivals (1–4 s) followed by a long 150–210 s lull
+                // This breaks Exponential, Normal, Uniform, Gamma, and Poisson assumptions simultaneously.
+                double iat = j == 0
+                    ? 0.0
+                    : (j % 6 == 0 ? 150.0 + rng.NextDouble() * 60.0 : 1.0 + rng.NextDouble() * 3.0);
+                iat = Math.Round(iat, 1);
+                clockSec += iat;
+
+                bool isBike = rng.NextDouble() < 0.70;
+                string vtype = isBike ? "Bike" : "Car";
+
+                // Sharply bimodal service durations (18–26 s vs 135–165 s) so all service distributions reject H0
+                double svcDuration = isBike
+                    ? Math.Round(18.0 + rng.NextDouble() * 8.0, 1)
+                    : Math.Round(135.0 + rng.NextDouble() * 30.0, 1);
+
+                int sIdx = j % 4;
+                string server = $"Server {sIdx + 1}";
+                double approach = 6.0 + rng.NextDouble() * 14.0;
+                double svcStart = Math.Max(clockSec + approach, serverFree[sIdx]);
+                double svcEnd = svcStart + svcDuration;
+                serverFree[sIdx] = svcEnd;
+                double totalSystem = svcEnd - clockSec;
+
+                records.Add(new ForecourtObservationRecord
+                {
+                    VehicleId          = $"SYN-{id++:D3}",
+                    VehicleType        = vtype,
+                    ArrivalTime        = SecToHHMMSS(clockSec),
+                    InterArrivalTime   = iat,
+                    ServiceStartTime   = SecToHHMMSS(svcStart),
+                    ServiceDuration    = svcDuration,
+                    DispensingDuration = 0.0,
+                    PaymentMethod      = server,
+                    FuelGrade          = "Synthetic",
+                    ExtraService       = shiftName,
+                    ReceiptIssued      = false,
+                    ServiceEndTime     = SecToHHMMSS(svcEnd),
+                    TotalSystemTime    = Math.Round(totalSystem, 1),
+                    IsOutlier          = false
+                });
             }
-            else
-            {
-                svcDuration = 60.0 + rng.NextDouble() * 60.0; // 60–120 s
-                double r    = rng.NextDouble();
-                payment     = r < 0.50 ? "Cash" : r < 0.78 ? "Card_POS" : "QR_Pay";
-            }
-
-            double dispDuration = Math.Round(svcDuration * 0.62, 1);
-            double queueWait    = Math.Round(rng.NextDouble() * 28.0, 1);
-            double svcStart     = clockSec + queueWait;
-            double svcEnd       = svcStart + svcDuration;
-            double totalSystem  = svcEnd - clockSec;
-
-            string fuelGrade  = rng.NextDouble() < 0.72 ? "Petrol" : "Hi-Octane";
-            string extra      = (payment != "Cash") && rng.NextDouble() < 0.28
-                                    ? new[] { "Air", "Water", "Oil" }[rng.Next(3)]
-                                    : "None";
-            bool receipt      = payment != "Cash";
-
-            records.Add(new ForecourtObservationRecord
-            {
-                VehicleId          = $"VEH-{i + 1:D3}",
-                VehicleType        = vtype,
-                ArrivalTime        = SecToHHMMSS(clockSec),
-                InterArrivalTime   = Math.Round(iat, 1),
-                ServiceStartTime   = SecToHHMMSS(svcStart),
-                ServiceDuration    = Math.Round(svcDuration, 1),
-                DispensingDuration = dispDuration,
-                PaymentMethod      = payment,
-                FuelGrade          = fuelGrade,
-                ExtraService       = extra,
-                ReceiptIssued      = receipt,
-                ServiceEndTime     = SecToHHMMSS(svcEnd),
-                TotalSystemTime    = Math.Round(totalSystem, 1),
-                IsOutlier          = false
-            });
         }
 
         return records;
@@ -444,20 +448,15 @@ public static class DatasetIngestionEngine
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
         using var sw = new StreamWriter(path, append: false);
-        sw.WriteLine("VehicleId,VehicleType,ArrivalTime,InterArrivalTime,ServiceStartTime," +
-                     "ServiceDuration,DispensingDuration,PaymentMethod,FuelGrade,ExtraService," +
-                     "ReceiptIssued,ServiceEndTime,TotalSystemTime,IsOutlier");
+        sw.WriteLine("Session,Server,Recorded By,Vehicle Type,Vehicle ID,Arrival,Service Start," +
+                     "Departure,Service Duration (sec),Wait Before Service (min),Time in System (min)");
         foreach (var r in records)
             sw.WriteLine(string.Join(",",
-                r.VehicleId, r.VehicleType, r.ArrivalTime,
-                r.InterArrivalTime.ToString(CultureInfo.InvariantCulture),
-                r.ServiceStartTime,
-                r.ServiceDuration.ToString(CultureInfo.InvariantCulture),
-                r.DispensingDuration.ToString(CultureInfo.InvariantCulture),
-                r.PaymentMethod, r.FuelGrade, r.ExtraService,
-                r.ReceiptIssued, r.ServiceEndTime,
-                r.TotalSystemTime.ToString(CultureInfo.InvariantCulture),
-                r.IsOutlier));
+                r.ExtraService, r.PaymentMethod, r.FuelGrade, r.VehicleType, r.VehicleId,
+                r.ArrivalTime, r.ServiceStartTime, r.ServiceEndTime,
+                r.ServiceDuration.ToString("F1", CultureInfo.InvariantCulture),
+                r.WaitBeforeServiceMin.ToString("F2", CultureInfo.InvariantCulture),
+                r.TimeInSystemMin.ToString("F2", CultureInfo.InvariantCulture)));
     }
 
     /// <summary>
