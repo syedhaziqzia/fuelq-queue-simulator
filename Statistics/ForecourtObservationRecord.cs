@@ -19,6 +19,8 @@ public class ForecourtObservationRecord
     public bool   IsOutlier          { get; set; }
 
     // Formatted display helpers
+    public double WaitBeforeServiceMin => Math.Round(Math.Max(0.0, TotalSystemTime - ServiceDuration) / 60.0, 2);
+    public double TimeInSystemMin      => Math.Round(TotalSystemTime / 60.0, 2);
     public string ReceiptStr => ReceiptIssued ? "Yes" : "No";
     public string OutlierStr => IsOutlier ? "⚠ Yes" : "No";
 }

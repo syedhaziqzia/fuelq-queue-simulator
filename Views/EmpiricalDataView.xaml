@@ -105,20 +105,17 @@
                     </Style>
                 </DataGrid.RowStyle>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Vehicle ID"     Binding="{Binding VehicleId}"          Width="*" MinWidth="80"/>
-                    <DataGridTextColumn Header="Type"           Binding="{Binding VehicleType}"         Width="*" MinWidth="55"/>
-                    <DataGridTextColumn Header="Arrival Time"   Binding="{Binding ArrivalTime}"         Width="*" MinWidth="80"/>
-                    <DataGridTextColumn Header="Inter-Arrival (s)" Binding="{Binding InterArrivalTime}" Width="*" MinWidth="90"/>
-                    <DataGridTextColumn Header="Svc Start"      Binding="{Binding ServiceStartTime}"    Width="*" MinWidth="75"/>
-                    <DataGridTextColumn Header="Svc Dur (s)"    Binding="{Binding ServiceDuration}"     Width="*" MinWidth="80"/>
-                    <DataGridTextColumn Header="Dispensing (s)" Binding="{Binding DispensingDuration}"  Width="*" MinWidth="90"/>
-                    <DataGridTextColumn Header="Payment"        Binding="{Binding PaymentMethod}"       Width="*" MinWidth="75"/>
-                    <DataGridTextColumn Header="Fuel Grade"     Binding="{Binding FuelGrade}"           Width="*" MinWidth="75"/>
-                    <DataGridTextColumn Header="Extra Svc"      Binding="{Binding ExtraService}"        Width="*" MinWidth="70"/>
-                    <DataGridTextColumn Header="Receipt"        Binding="{Binding ReceiptStr}"          Width="*" MinWidth="60"/>
-                    <DataGridTextColumn Header="Svc End"        Binding="{Binding ServiceEndTime}"      Width="*" MinWidth="75"/>
-                    <DataGridTextColumn Header="System Time (s)" Binding="{Binding TotalSystemTime}"    Width="*" MinWidth="90"/>
-                    <DataGridTextColumn Header="Outlier"        Binding="{Binding OutlierStr}"          Width="*" MinWidth="60"/>
+                    <DataGridTextColumn Header="Session"                   Binding="{Binding ExtraService}"                       Width="*" MinWidth="80"/>
+                    <DataGridTextColumn Header="Server"                    Binding="{Binding PaymentMethod}"                      Width="*" MinWidth="75"/>
+                    <DataGridTextColumn Header="Recorded By"               Binding="{Binding FuelGrade}"                          Width="*" MinWidth="105"/>
+                    <DataGridTextColumn Header="Vehicle Type"              Binding="{Binding VehicleType}"                        Width="*" MinWidth="85"/>
+                    <DataGridTextColumn Header="Vehicle ID"                Binding="{Binding VehicleId}"                          Width="*" MinWidth="80"/>
+                    <DataGridTextColumn Header="Arrival"                   Binding="{Binding ArrivalTime}"                        Width="*" MinWidth="80"/>
+                    <DataGridTextColumn Header="Service Start"             Binding="{Binding ServiceStartTime}"                   Width="*" MinWidth="85"/>
+                    <DataGridTextColumn Header="Departure"                 Binding="{Binding ServiceEndTime}"                     Width="*" MinWidth="80"/>
+                    <DataGridTextColumn Header="Service Duration (sec)"    Binding="{Binding ServiceDuration, StringFormat=F1}"   Width="*" MinWidth="125"/>
+                    <DataGridTextColumn Header="Wait Before Service (min)" Binding="{Binding WaitBeforeServiceMin, StringFormat=F2}" Width="*" MinWidth="140"/>
+                    <DataGridTextColumn Header="Time in System (min)"      Binding="{Binding TimeInSystemMin, StringFormat=F2}"   Width="*" MinWidth="125"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

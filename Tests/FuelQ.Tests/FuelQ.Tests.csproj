@@ -20,6 +20,5 @@
     <Compile Include="..\..\Distributions\*.cs" LinkBase="App\Distributions" />
     <Compile Include="..\..\Simulation\*.cs" LinkBase="App\Simulation" />
     <Compile Include="..\..\Statistics\*.cs" LinkBase="App\Statistics" />
-    <EmbeddedResource Include="..\..\Shell_Maskan_Field_Observations.csv" LogicalName="FuelQ.Shell_Maskan_Field_Observations.csv" />
   </ItemGroup>
 </Project>

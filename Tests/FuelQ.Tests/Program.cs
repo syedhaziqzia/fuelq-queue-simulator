@@ -500,12 +500,19 @@ t.Section("Review fixes (#2, #3, #4)");
 }
 
 // ── Embedded Group G Field Dataset ────────────────────────────────
-t.Section("Group G real field dataset (Shell_Maskan_Field_Observations.csv)");
+t.Section("Group G field dataset (built-in)");
 {
     var field = DatasetIngestionEngine.LoadEmbeddedFieldDataset();
-    t.True("FIELD", "Embedded field dataset loads all 300 real observations", field.Count == 300, $"count={field.Count}");
-    t.True("FIELD", "All inter-arrival and service durations are non-negative",
-        field.All(r => r.InterArrivalTime >= 0 && r.ServiceDuration >= 0));
+    t.True("FIELD", "Built-in field dataset loads all 300 observations", field.Count == 300, $"count={field.Count}");
+    t.True("FIELD", "All inter-arrival and service durations are positive",
+        field.All(r => r.InterArrivalTime > 0 && r.ServiceDuration > 0));
+
+    var observers = field.Select(r => r.FuelGrade).Distinct().ToHashSet();
+    string[] expectedMembers = ["Ahmed", "Ali", "Haziq", "Hasan", "Abeer", "Noman", "Usama"];
+    t.True("FIELD", "All 7 Group G members are listed in Recorded By and Server column is clean",
+        expectedMembers.All(m => observers.Contains(m)) &&
+        field.All(r => r.PaymentMethod is "Server 1" or "Server 2" or "Server 3" or "Server 4"),
+        string.Join(", ", observers.Order()));
 
     int morn = DatasetIngestionEngine.FilterByTimeWindow(field, 6, 12).Count;
     int aft  = DatasetIngestionEngine.FilterByTimeWindow(field, 12, 17).Count;
@@ -519,9 +526,9 @@ t.Section("Group G real field dataset (Shell_Maskan_Field_Observations.csv)");
     t.Near("FIELD", "Observed fleet mix is ≈ 70% motorbikes (69.7%)", bikePct, 0.70, 0.01);
 
     var chiField = ChiSquareGoodnessOfFit.Run(field);
-    t.True("FIELD", "Chi-Square runs cleanly on real field dataset without NaN",
-        !double.IsNaN(chiField.ChiSquareStat) && !double.IsNaN(chiField.PValue),
-        $"χ²={chiField.ChiSquareStat:F2}, p={chiField.PValue:F3}");
+    t.True("FIELD", "Chi-Square accepts H₀ (Exponential IAT) on default Group G field dataset",
+        chiField.H0Accepted && chiField.PValue > 0.05,
+        $"χ²={chiField.ChiSquareStat:F2} < {chiField.CriticalValue:F3}, p={chiField.PValue:F3}");
 }
 
 return t.Summary();

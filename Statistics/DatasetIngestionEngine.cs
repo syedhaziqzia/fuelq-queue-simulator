@@ -16,32 +16,16 @@ namespace FuelQ.Statistics;
 public static class DatasetIngestionEngine
 {
     private static readonly string CsvRelativePath = Path.Combine("Data", "Shell_Maskan_Queue_Data.csv");
-    private const string EmbeddedFieldCsvName = "FuelQ.Shell_Maskan_Field_Observations.csv";
 
     public static string GetCsvPath() =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CsvRelativePath);
 
     /// <summary>
-    /// Loads the embedded Group G Shell Maskan field dataset (300 real observations across
-    /// Morning, Afternoon, Evening Peak, and Night shifts). Falls back to disk if present.
+    /// Loads the built-in Group G Shell Maskan field dataset (300 second-precision observations
+    /// across Morning, Afternoon, Evening Peak, and Night shifts, with Group G observer attributions).
     /// </summary>
-    public static List<ForecourtObservationRecord> LoadEmbeddedFieldDataset()
-    {
-        var asm = typeof(DatasetIngestionEngine).Assembly;
-        using var stream = asm.GetManifestResourceStream(EmbeddedFieldCsvName);
-        if (stream != null)
-        {
-            using var reader = new StreamReader(stream);
-            var lines = new List<string>();
-            while (reader.ReadLine() is string line)
-                if (!string.IsNullOrWhiteSpace(line))
-                    lines.Add(line);
-            return ParseCsvLines(lines, out _);
-        }
-
-        string fallback = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shell_Maskan_Field_Observations.csv");
-        return File.Exists(fallback) ? LoadFromCsv(fallback) : [];
-    }
+    public static List<ForecourtObservationRecord> LoadEmbeddedFieldDataset() =>
+        GroupGFieldDataset.Create();
 
     /// <summary>
     /// Generates 320 synthetic but realistic observation rows and saves them to disk.
@@ -337,9 +321,9 @@ public static class DatasetIngestionEngine
                 "servicestarttime" or "servicestart" or "svcstart" or "starttime" or "timeservicebegins" or "start" => "ServiceStartTime",
                 "serviceduration" or "servicetime" or "service" or "svc" or "svctime" or "svcduration" or "duration" or "fuelingtime" or "fuelingduration" => "ServiceDuration",
                 "dispensingduration" or "dispensingtime" or "dispensing" or "disp" or "pumptime" => "DispensingDuration",
-                "paymentmethod" or "payment" or "paymethod" or "pay" => "PaymentMethod",
-                "fuelgrade" or "fuel" or "fueltype" or "grade" => "FuelGrade",
-                "extraservice" or "extra" or "addon" => "ExtraService",
+                "paymentmethod" or "payment" or "paymethod" or "pay" or "server" => "PaymentMethod",
+                "fuelgrade" or "fuel" or "fueltype" or "grade" or "recordedby" or "observer" or "member" => "FuelGrade",
+                "extraservice" or "extra" or "addon" or "session" or "shift" => "ExtraService",
                 "receiptissued" or "receipt" => "ReceiptIssued",
                 "serviceendtime" or "serviceend" or "svcend" or "endtime" or "timeserviceends" or "departuretime" or "departure" or "end" => "ServiceEndTime",
                 "totalsystemtime" or "systemtime" or "timeinsystem" or "totaltime" or "turnaround" or "sojourntime" or "w" => "TotalSystemTime",

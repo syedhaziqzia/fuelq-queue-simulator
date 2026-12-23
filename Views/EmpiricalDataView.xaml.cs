@@ -37,12 +37,12 @@ public partial class EmpiricalDataView : UserControl
     private void LoadEmbeddedFieldData()
     {
         _allRecords = DatasetIngestionEngine.LoadEmbeddedFieldDataset();
-        _sourceLabel = "Shell_Maskan_Field_Observations.csv";
+        _sourceLabel = "Group G Field Data";
         CbTimeWindow.SelectedIndex = 0;
 
         if (_allRecords.Count > 0)
         {
-            ApplyTimeWindowFilter($"● {_allRecords.Count} real field observations loaded (Shell_Maskan_Field_Observations.csv)");
+            ApplyTimeWindowFilter($"● {_allRecords.Count} Group G field observations loaded");
             StatusSession.Text = "Group G field data · Morning / Afternoon / Evening Peak / Night";
             ExecuteChiSquare();
         }
