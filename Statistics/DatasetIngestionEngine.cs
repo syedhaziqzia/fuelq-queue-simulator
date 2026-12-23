@@ -158,7 +158,13 @@ public static class DatasetIngestionEngine
             colMap = InferPositionalColumns(sampleCols);
         }
 
+        bool totalHeaderIsMinutes = hasHeader
+            && colMap.TryGetValue("TotalSystemTime", out int totCol)
+            && totCol < firstCols.Count
+            && firstCols[totCol].Contains("(min", StringComparison.OrdinalIgnoreCase);
+
         double? prevArrivalSec = null;
+        string? prevSession = null;
         double cumulativeClock = 0.0;
 
         for (int idx = startIndex; idx < lines.Count; idx++)
@@ -185,26 +191,34 @@ public static class DatasetIngestionEngine
             string arrStr = GetStr("ArrivalTime");
             string svcStartStr = GetStr("ServiceStartTime");
             string svcEndStr = GetStr("ServiceEndTime");
+            string sessionStr = GetStr("ExtraService");
 
             bool hasArrSec = TryParseTimeToSeconds(arrStr, out double arrSec);
             bool hasStartSec = TryParseTimeToSeconds(svcStartStr, out double startSec);
             bool hasEndSec = TryParseTimeToSeconds(svcEndStr, out double endSec);
 
-            // Derive IAT from consecutive ArrivalTime values if IAT column is missing
+            bool sessionChanged = !string.IsNullOrEmpty(sessionStr)
+                && prevSession != null
+                && !sessionStr.Equals(prevSession, StringComparison.OrdinalIgnoreCase);
+
+            // Derive IAT from consecutive ArrivalTime values if IAT column is missing.
+            // Reset at session/shift boundaries so multi-hour gaps between recording sessions
+            // are never treated as vehicle inter-arrival times.
             if (!hasIat && hasArrSec)
             {
-                if (prevArrivalSec.HasValue)
+                if (prevArrivalSec.HasValue && !sessionChanged)
                 {
                     iat = Math.Max(0.0, arrSec - prevArrivalSec.Value);
                 }
                 else
                 {
                     // If numeric cumulative clock (not HH:mm:ss time-of-day), first arrival gap = arrSec
-                    iat = TryParseD(arrStr, out _) && arrSec >= 0 ? arrSec : 0.0;
+                    iat = (!sessionChanged && TryParseD(arrStr, out _) && arrSec >= 0) ? arrSec : 0.0;
                 }
                 hasIat = true;
             }
             if (hasArrSec) prevArrivalSec = arrSec;
+            if (!string.IsNullOrEmpty(sessionStr)) prevSession = sessionStr;
 
             // Derive ServiceDuration from ServiceStartTime and ServiceEndTime if missing
             if (!hasSvc && hasStartSec && hasEndSec && endSec >= startSec)
@@ -228,6 +242,11 @@ public static class DatasetIngestionEngine
             if (!hasTotal)
             {
                 total = hasArrSec && hasEndSec && endSec >= arrSec ? endSec - arrSec : svc;
+            }
+            else if (totalHeaderIsMinutes)
+            {
+                // Prefer exact second-level Departure - Arrival when available; otherwise convert minutes → seconds
+                total = hasArrSec && hasEndSec && endSec >= arrSec ? endSec - arrSec : total * 60.0;
             }
 
             string receiptRaw = GetStr("ReceiptIssued");

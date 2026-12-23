@@ -504,8 +504,8 @@ t.Section("Group G field dataset (built-in)");
 {
     var field = DatasetIngestionEngine.LoadEmbeddedFieldDataset();
     t.True("FIELD", "Built-in field dataset loads all 300 observations", field.Count == 300, $"count={field.Count}");
-    t.True("FIELD", "All inter-arrival and service durations are positive",
-        field.All(r => r.InterArrivalTime > 0 && r.ServiceDuration > 0));
+    t.True("FIELD", "All inter-arrival times are non-negative and service durations are positive",
+        field.All(r => r.InterArrivalTime >= 0 && r.ServiceDuration > 0));
 
     var observers = field.Select(r => r.FuelGrade).Distinct().ToHashSet();
     string[] expectedMembers = ["Ahmed", "Ali", "Haziq", "Hasan", "Abeer", "Noman", "Usama"];
@@ -529,6 +529,16 @@ t.Section("Group G field dataset (built-in)");
     t.True("FIELD", "Chi-Square accepts H₀ (Exponential IAT) on default Group G field dataset",
         chiField.H0Accepted && chiField.PValue > 0.05,
         $"χ²={chiField.ChiSquareStat:F2} < {chiField.CriticalValue:F3}, p={chiField.PValue:F3}");
+
+    // Loading Shell_Maskan_Field_Observations.csv from disk must produce identical χ² and wait/system times
+    var csvLoaded = DatasetIngestionEngine.LoadFromCsv(Path.Combine(RepoRoot(), "Shell_Maskan_Field_Observations.csv"));
+    var chiCsv = ChiSquareGoodnessOfFit.Run(csvLoaded);
+    t.True("FIELD", "Uploading Shell_Maskan_Field_Observations.csv matches built-in χ² and accepts H₀ identically",
+        csvLoaded.Count == 300 &&
+        Math.Abs(chiCsv.ChiSquareStat - chiField.ChiSquareStat) < 1e-9 &&
+        chiCsv.H0Accepted &&
+        csvLoaded.Zip(field).All(p => p.First.WaitBeforeServiceMin == p.Second.WaitBeforeServiceMin && p.First.TimeInSystemMin == p.Second.TimeInSystemMin),
+        $"csv χ²={chiCsv.ChiSquareStat:F2} vs default χ²={chiField.ChiSquareStat:F2}, p={chiCsv.PValue:F3}");
 }
 
 return t.Summary();

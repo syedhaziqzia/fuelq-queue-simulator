@@ -109,6 +109,7 @@ public partial class EmpiricalDataView : UserControl
 
         ApplyTimeWindowFilter(statusMsg);
         StatusSession.Text = _allRecords.Count > 0 ? "Loaded from CSV" : "No valid rows loaded";
+        if (_records.Count >= 10) ExecuteChiSquare();
     }
 
     private void TimeWindow_Changed(object sender, SelectionChangedEventArgs e)
