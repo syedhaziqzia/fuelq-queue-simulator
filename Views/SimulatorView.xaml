@@ -54,12 +54,14 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="CUSTOMER LIMIT (N)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimCustomerLimit" Text="20000"/>
+                                <TextBlock Text="SIMULATION TIME (T)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimDurationCap" Text="480"/>
+                                <TextBlock Text="Run length in the time unit (480 min = one 8-hour shift). Vehicles arriving in T are counted, so the count is random." TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="DURATION CAP (T)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimDurationCap" Text="10000000"/>
+                                <TextBlock Text="FIXED CUSTOMERS (N, 0 = OFF)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimCustomerLimit" Text="0"/>
+                                <TextBlock Text="0 = stop at time T (number of customers is a random output). N &gt; 0 forces exactly N vehicles." TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
 
@@ -70,13 +72,27 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="RANDOM SEED (REPRODUCIBILITY)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimSeed" Text="42"/>
+                                <TextBlock Text="RANDOM SEED (BLANK = NEW EACH RUN)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimSeed" Text=""/>
+                                <TextBlock x:Name="TxtSimSeedUsed" Text="Blank: a fresh seed every run. Type a number to repeat a run exactly." TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="MAX SYSTEM CAPACITY (K, 0 = ∞)" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="TbSimCapacityK" Text="0"/>
                                 <TextBlock Text="0 = infinite; K ≥ s blocks arrivals when full" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="REPLICATIONS (R)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimReplications" Text="10"/>
+                                <TextBlock Text="Independent runs, each with its own seed (1–100)" TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
 
@@ -386,7 +402,7 @@
                         <StackPanel>
                             <TextBlock Text="CUSTOMERS PROCESSED" Style="{StaticResource KpiLabel}"/>
                             <TextBlock x:Name="SimMetricTotalServed" Text="0" Style="{StaticResource MeterValue}" Foreground="{StaticResource AccentCyanBrush}"/>
-                            <TextBlock Text="vehicles served" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                            <TextBlock Text="vehicles served (run 1)" FontSize="10" Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                     </Border>
                     <!-- Total Sim Clock -->
@@ -406,6 +422,42 @@
                         </StackPanel>
                     </Border>
                 </UniformGrid>
+
+                <!-- ══ REPLICATIONS: NUMBER OF CUSTOMERS IS A RANDOM OUTPUT ══ -->
+                <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="NUMBER OF CUSTOMERS ACROSS REPLICATIONS (STOCHASTIC OUTPUT)" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock x:Name="TxtRepSummary" Text="" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,10"/>
+                        <DataGrid x:Name="GridRepStats" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
+                                  Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}" Margin="0,0,0,12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Measure" Binding="{Binding Measure}" Width="200"/>
+                                <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" Width="70"/>
+                                <DataGridTextColumn Header="Mean" Binding="{Binding Mean, StringFormat=F3}" Width="95"/>
+                                <DataGridTextColumn Header="Std Dev" Binding="{Binding StdDev, StringFormat=F3}" Width="95"/>
+                                <DataGridTextColumn Header="Min" Binding="{Binding Min, StringFormat=F3}" Width="85"/>
+                                <DataGridTextColumn Header="Max" Binding="{Binding Max, StringFormat=F3}" Width="85"/>
+                                <DataGridTextColumn Header="95% CI ±" Binding="{Binding CiHalfWidth, StringFormat=F3}" Width="90"/>
+                                <DataGridTextColumn Header="Theoretical" Binding="{Binding Expected}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Per-replication results (each row is one independent run with its own seed)" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                        <DataGrid x:Name="GridRepRows" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel" MaxHeight="460"
+                                  Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Run" Binding="{Binding Replication}" Width="60"/>
+                                <DataGridTextColumn Header="Seed" Binding="{Binding Seed}" Width="110"/>
+                                <DataGridTextColumn Header="Arrivals N(T)" Binding="{Binding Arrivals}" Width="110"/>
+                                <DataGridTextColumn Header="Served" Binding="{Binding Served}" Width="90"/>
+                                <DataGridTextColumn Header="Balked" Binding="{Binding Balked}" Width="80"/>
+                                <DataGridTextColumn Header="Avg Wq" Binding="{Binding AvgWq, StringFormat=F4}" Width="100"/>
+                                <DataGridTextColumn Header="Avg Lq" Binding="{Binding AvgLq, StringFormat=F4}" Width="100"/>
+                                <DataGridTextColumn Header="ρ" Binding="{Binding Utilization, StringFormat=P1}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="TxtRepDetailNote" Text="" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- ══ PER-PRIORITY KPI SUMMARY TABLE (visible in Priority modes) ══ -->
                 <Border x:Name="BorderPriorityKpis" Visibility="Collapsed" Background="{StaticResource CardSurface}" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">

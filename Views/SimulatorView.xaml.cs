@@ -14,7 +14,7 @@ public partial class SimulatorView : UserControl
 {
     private bool _loaded;
     private bool _isRunning;
-    private const int MaxCustomerLimit = 200_000;
+    private const int MaxCustomerLimit = GeneralDESimulator.SafetyMaxCustomers;
 
     public SimulatorView()
     {
@@ -123,9 +123,10 @@ public partial class SimulatorView : UserControl
         if (_isRunning) return;
         TbSimServers.Text = "2";
         CbSimTimeUnit.SelectedIndex = 0; // Minutes
-        TbSimCustomerLimit.Text = "20000";
-        TbSimDurationCap.Text = "10000000";
-        TbSimSeed.Text = "42";
+        TbSimCustomerLimit.Text = "0";
+        TbSimDurationCap.Text = "480";
+        TbSimSeed.Text = "";
+        TbSimReplications.Text = "10";
         TbSimCapacityK.Text = "0";
 
         CbSimArrDist.SelectedIndex = 0;
@@ -187,10 +188,11 @@ public partial class SimulatorView : UserControl
 
         try
         {
-            var cfg = BuildConfig();
-            var (result, xs, ys, waitVals, waitLabels) = await Task.Run(() =>
+            var (cfg, replications, seedWasTyped) = BuildConfig();
+            var (summary, xs, ys, waitVals, waitLabels) = await Task.Run(() =>
             {
-                var r = GeneralDESimulator.Run(cfg);
+                var rep = DESReplicationRunner.Run(cfg, replications);
+                var r = rep.FirstRun;
                 int tlCount = r.QueueTimeline.Count;
                 var xArr = new double[tlCount];
                 var yArr = new double[tlCount];
@@ -209,9 +211,10 @@ public partial class SimulatorView : UserControl
                     lArr[i] = $"≤{r.WaitDistribution[i].WaitBin:F1}{r.TimeUnitStr}";
                 }
 
-                return (r, xArr, yArr, vArr, lArr);
+                return (rep, xArr, yArr, vArr, lArr);
             });
-            DisplaySimulationResult(result, xs, ys, waitVals, waitLabels);
+            DisplaySimulationResult(summary.FirstRun, xs, ys, waitVals, waitLabels);
+            DisplayReplications(summary, cfg, seedWasTyped);
         }
         catch (Exception ex)
         {
@@ -226,13 +229,20 @@ public partial class SimulatorView : UserControl
         }
     }
 
-    private DESSimConfig BuildConfig()
+    private (DESSimConfig Config, int Replications, bool SeedWasTyped) BuildConfig()
     {
         int servers = int.TryParse(TbSimServers.Text, out int s) ? Math.Clamp(s, 1, 50) : 2;
-        int limit = int.TryParse(TbSimCustomerLimit.Text, out int n) ? Math.Clamp(n, 1, MaxCustomerLimit) : 20000;
+        // 0 = no fixed N: the run stops at time T and the number of customers is a random output
+        int limit = int.TryParse(TbSimCustomerLimit.Text, out int n) ? Math.Clamp(n, 0, MaxCustomerLimit) : 0;
         if (TbSimCustomerLimit.Text != limit.ToString()) TbSimCustomerLimit.Text = limit.ToString();
-        double duration = double.TryParse(TbSimDurationCap.Text, out double d) ? Math.Max(1.0, d) : 10_000_000.0;
-        int seed = int.TryParse(TbSimSeed.Text, out int sd) ? sd : 42;
+        double duration = double.TryParse(TbSimDurationCap.Text, out double d) && d > 0 ? d : 480.0;
+        if (TbSimDurationCap.Text != duration.ToString()) TbSimDurationCap.Text = duration.ToString();
+        // Blank seed = a fresh random stream every run; a typed seed reproduces a run exactly
+        bool seedWasTyped = int.TryParse(TbSimSeed.Text, out int sd);
+        int seed = seedWasTyped ? sd : Random.Shared.Next(1, 1_000_000);
+        int replications = int.TryParse(TbSimReplications.Text, out int rp)
+            ? Math.Clamp(rp, 1, DESReplicationRunner.MaxReplications) : 10;
+        if (TbSimReplications.Text != replications.ToString()) TbSimReplications.Text = replications.ToString();
         int capacityK = int.TryParse(TbSimCapacityK.Text, out int cap) ? Math.Max(0, cap) : 0;
 
         var unit = CbSimTimeUnit.SelectedIndex switch
@@ -324,7 +334,46 @@ public partial class SimulatorView : UserControl
             }
         }
 
-        return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig, discipline, prioClasses, capacityK);
+        var cfg = new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig, discipline, prioClasses, capacityK);
+        return (cfg, replications, seedWasTyped);
+    }
+
+    private void DisplayReplications(ReplicationSummary rep, DESSimConfig cfg, bool seedWasTyped)
+    {
+        string u = rep.FirstRun.TimeUnitStr;
+        var n = rep.Stats[0];   // N(T): vehicles arriving in T
+        int reps = rep.Rows.Count;
+        int lastSeed = rep.Rows[^1].Seed;
+
+        TxtSimSeedUsed.Text = seedWasTyped
+            ? $"Seed {cfg.RandomSeed} typed: runs use seeds {cfg.RandomSeed}–{lastSeed} (repeatable)."
+            : $"This run used seeds {cfg.RandomSeed}–{lastSeed}. Type {cfg.RandomSeed} here to repeat it exactly.";
+
+        if (rep.IsTimeBased)
+        {
+            TxtRepSummary.Text =
+                $"Each replication simulates T = {cfg.DurationLimit:G} {u}. The number of vehicles that arrive is a random " +
+                $"variable N(T): across {reps} replication(s) it ranged from {n.Min:N0} to {n.Max:N0} " +
+                $"(mean {n.Mean:F1}, std dev {n.StdDev:F1}, 95% CI {n.Mean:F1} ± {n.CiHalfWidth:F1}). " +
+                $"Theory: E[N(T)] = λT = {rep.ExpectedArrivals:F1} with σ ≈ {rep.ExpectedArrivalsStdDev:F1}" +
+                (cfg.ArrivalDist.Type == DistType.Exponential ? " (Poisson: Var = λT)." : ".") +
+                " Press Run again for new random numbers and a different count.";
+        }
+        else
+        {
+            TxtRepSummary.Text = cfg.CustomerLimit > 0
+                ? $"Fixed-N mode: every replication was stopped at exactly N = {cfg.CustomerLimit:N0} vehicles, so the number " +
+                  "of customers is an input here, not a random output. Set FIXED CUSTOMERS (N) to 0 to stop at time T " +
+                  "and let the count vary."
+                : $"At least one replication hit the safety limit of {GeneralDESimulator.SafetyMaxCustomers:N0} vehicles before " +
+                  $"T = {cfg.DurationLimit:G} {u}. Lower T so the run is ended by time and the count stays random.";
+        }
+
+        GridRepStats.ItemsSource = rep.Stats;
+        GridRepRows.ItemsSource = rep.Rows;
+        TxtRepDetailNote.Text =
+            $"The KPI tiles, comparison table, charts and event tables below show replication 1 (seed {rep.Rows[0].Seed}). " +
+            "A single finite run differs from steady-state theory by chance; use the replication means and confidence intervals above for conclusions.";
     }
 
     private void DisplaySimulationResult(DESSimulationResult res, double[] xs, double[] ys, double[] waitVals, string[] waitLabels)
@@ -332,11 +381,12 @@ public partial class SimulatorView : UserControl
         string u = res.TimeUnitStr;
         bool isPriority = res.Discipline != QueueDiscipline.FCFS;
 
-        // Warn when the duration cap ended the run before the customer limit was reached
-        TxtSimCapWarning.Visibility = res.StoppedByDurationCap ? Visibility.Visible : Visibility.Collapsed;
-        TxtSimCapWarning.Text = res.StoppedByDurationCap
-            ? $"⚠ The duration cap stopped this run after {res.TotalCustomersServed:N0} of {res.CustomerLimit:N0} vehicles. " +
-              "Raise the cap (T) for the full run; short runs give noisy comparisons with theory."
+        // Stopping at time T is the normal (stochastic) mode; warn only when a fixed vehicle count ended the run
+        bool stoppedByCount = !res.StoppedByDurationCap && res.TotalCustomersServed + res.BalkedCount >= res.CustomerLimit;
+        TxtSimCapWarning.Visibility = stoppedByCount ? Visibility.Visible : Visibility.Collapsed;
+        TxtSimCapWarning.Text = stoppedByCount
+            ? $"⚠ This run was stopped by a vehicle count ({res.CustomerLimit:N0}), not by the simulation time T, " +
+              "so the number of customers did not come out of the random process."
             : string.Empty;
 
         // KPI Badges

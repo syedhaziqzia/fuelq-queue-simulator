@@ -524,6 +524,46 @@ t.Section("Group G real field dataset (Shell_Maskan_Field_Observations.csv)");
         $"χ²={chiField.ChiSquareStat:F2}, p={chiField.PValue:F3}");
 }
 
+// ── Stochastic number of customers (time-based runs + replications) ──
+t.Section("Stochastic customer count N(T)");
+{
+    // Default Simulator screen: 2 pumps, Exp(3) arrivals, Exp(2) service, T = 480 min, no fixed N
+    DESSimConfig ShiftCfg(int seed) => new(2, TimeUnitType.Minutes, 0, 480, seed,
+        new DistConfig(DistType.Exponential, 3.0), new DistConfig(DistType.Exponential, 2.0));
+
+    var runA = GeneralDESimulator.Run(ShiftCfg(1));
+    var runB = GeneralDESimulator.Run(ShiftCfg(2));
+    var runA2 = GeneralDESimulator.Run(ShiftCfg(1));
+    t.True("STO", "N = 0 runs are ended by time T, not by a vehicle count", runA.StoppedByDurationCap && runB.StoppedByDurationCap);
+    t.True("STO", "Every counted vehicle arrived within T", runA.CustomerRows.All(r => r.ArrivalTime <= 480));
+    t.True("STO", "Different seeds give a different number of customers",
+        runA.TotalCustomersServed != runB.TotalCustomersServed, $"{runA.TotalCustomersServed} vs {runB.TotalCustomersServed}");
+    t.True("STO", "Same seed reproduces the same run exactly", runA.TotalCustomersServed == runA2.TotalCustomersServed
+        && runA.AvgWaitingTime == runA2.AvgWaitingTime);
+
+    // N(T) for Poisson arrivals: mean λT = 160, variance λT = 160
+    var rep = DESReplicationRunner.Run(ShiftCfg(1000), 100);
+    var nStat = rep.Stats.First(x => x.Symbol == "N(T)");
+    t.True("STO", "Replication run is time-based and uses one seed per replication",
+        rep.IsTimeBased && rep.Rows.Select(r => r.Seed).Distinct().Count() == 100);
+    t.Near("STO", "E[N(T)] = λT = 160 (theory)", rep.ExpectedArrivals, 160, 1e-9);
+    t.Near("STO", "σ[N(T)] = √(λT) for Poisson arrivals (theory)", rep.ExpectedArrivalsStdDev, Math.Sqrt(160), 1e-9);
+    t.Near("STO", "Mean simulated N(T) over 100 replications ≈ λT", nStat.Mean, 160, 4.0);
+    t.True("STO", "Simulated Var[N(T)] ≈ λT (Poisson count, ratio within 0.6–1.4)",
+        nStat.StdDev * nStat.StdDev / 160 is > 0.6 and < 1.4, $"var = {nStat.StdDev * nStat.StdDev:F1}");
+    t.True("STO", "95% CI half-width uses Student t", Math.Abs(DESReplicationRunner.StudentT975(9) - 2.262) < 1e-9);
+
+    // Deterministic arrivals: the count is fixed by construction (σ = 0)
+    var det = DESReplicationRunner.Run(new DESSimConfig(1, TimeUnitType.Minutes, 0, 480, 5,
+        new DistConfig(DistType.Deterministic, 3.0), new DistConfig(DistType.Exponential, 2.0)), 5);
+    t.True("STO", "Deterministic arrivals give the same count every replication", det.Stats[0].StdDev == 0 && det.ExpectedArrivalsStdDev == 0);
+
+    // Fixed-N mode is still available and is reported as not time-based
+    var fixedN = DESReplicationRunner.Run(ShiftCfg(1) with { CustomerLimit = 50 }, 3);
+    t.True("STO", "Fixed N mode stops every replication at exactly N and is flagged",
+        !fixedN.IsTimeBased && fixedN.Rows.All(r => r.Arrivals == 50));
+}
+
 return t.Summary();
 
 // ── Helpers ───────────────────────────────────────────────────────

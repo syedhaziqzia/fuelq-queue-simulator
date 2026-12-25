@@ -18,6 +18,17 @@ public static class GeneralDESimulator
     // Bounds keep inverse transforms finite after rounding R to 4 decimals
     private const double MinR = 0.0001, MaxR = 0.9999;
 
+    /// <summary>
+    /// Safety ceiling used when CustomerLimit is 0 ("no fixed N"). In that mode the run is
+    /// stopped by the simulation time T, so the number of customers is a random outcome;
+    /// this ceiling only protects memory if T is set absurdly large.
+    /// </summary>
+    public const int SafetyMaxCustomers = 200_000;
+
+    /// <summary>CustomerLimit ≤ 0 means "no fixed N — stop at time T"; otherwise the limit itself.</summary>
+    public static int ResolveCustomerLimit(int customerLimit) =>
+        customerLimit > 0 ? customerLimit : SafetyMaxCustomers;
+
     public static DESSimulationResult Run(DESSimConfig cfg)
     {
         if (cfg.Discipline != QueueDiscipline.FCFS || cfg.MaxQueueCapacity > 0)
@@ -33,7 +44,7 @@ public static class GeneralDESimulator
     {
         var rng = new Random(cfg.RandomSeed);
         int numServers = Math.Max(1, cfg.NumServers);
-        int maxCustomers = Math.Max(1, cfg.CustomerLimit);
+        int maxCustomers = ResolveCustomerLimit(cfg.CustomerLimit);
         double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
 
         string timeUnitStr = FormatTimeUnit(cfg.TimeUnit);
@@ -231,7 +242,7 @@ public static class GeneralDESimulator
     {
         var rng = new Random(cfg.RandomSeed);
         int numServers = Math.Max(1, cfg.NumServers);
-        int maxCustomers = Math.Max(1, cfg.CustomerLimit);
+        int maxCustomers = ResolveCustomerLimit(cfg.CustomerLimit);
         double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
         int effectiveK = cfg.MaxQueueCapacity > 0 ? Math.Max(numServers, cfg.MaxQueueCapacity) : 0;
         bool isPriority = cfg.Discipline != QueueDiscipline.FCFS;

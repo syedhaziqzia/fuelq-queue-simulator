@@ -135,7 +135,7 @@
                         <StackPanel>
                             <TextBlock Text="02" Style="{StaticResource TileNumber}"/>
                             <TextBlock Text="DES Simulator" Style="{StaticResource TileTitle}"/>
-                            <TextBlock Text="Simulate 20,000 vehicles one at a time. See every random draw, the queue over time, and how close it lands to theory." Style="{StaticResource TileText}"/>
+                            <TextBlock Text="Simulate a shift one vehicle at a time over several replications. The number of vehicles is random each run; see every draw, the queue over time, and how close it lands to theory." Style="{StaticResource TileText}"/>
                         </StackPanel>
                         <Path Data="{StaticResource IconPump}" Style="{StaticResource TileIcon}"/>
                     </Grid>

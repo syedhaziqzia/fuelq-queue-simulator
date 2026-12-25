@@ -8,7 +8,7 @@
 
 *Models, analyzes, and simulates the multi-server stochastic vehicle queuing system at the Shell Petrol Pump forecourt located at Maskan Chowrangi, Gulshan-e-Iqbal, Karachi.*
 
-[![Tests](https://img.shields.io/badge/Tests-112%20passing-brightgreen)](Tests/FuelQ.Tests)
+[![Tests](https://img.shields.io/badge/Tests-124%20passing-brightgreen)](Tests/FuelQ.Tests)
 [![.NET](https://img.shields.io/badge/.NET-10.0+-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp)](https://learn.microsoft.com/en-us/dotnet/csharp/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20Native-0078D4?logo=windows)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -123,7 +123,7 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 <details>
 <summary><strong>3. Discrete Event Simulator (DES)</strong> — FCFS &amp; Priority (Non-Preemptive / Preemptive-Resume), Capacity K &amp; theoretical verification</summary>
 
-*Stochastic simulation engine supporting FCFS, Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 classes via inverse-transform R_prio), optional system capacity K (balked/blocked KPI), custom distributions (Exponential, Normal, Uniform, Gamma, Deterministic), Per-Priority KPI Summary, and theoretical verification.*
+*Stochastic simulation engine supporting FCFS, Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 classes via inverse-transform R_prio), optional system capacity K (balked/blocked KPI), custom distributions (Exponential, Normal, Uniform, Gamma, Deterministic), Per-Priority KPI Summary, and theoretical verification. Runs are ended by the simulation time T (default 480 min = one shift), so the number of vehicles N(T) is a random output; R independent replications (fresh seed each run unless one is typed) report N(T), Wq, Lq and ρ as mean ± 95% CI against λT.*
 
 ![Discrete Event Simulator](Assets/screenshot-03.png)
 
@@ -237,10 +237,11 @@ The calculation and simulation logic has an automated verification suite that ne
 dotnet run --project Tests/FuelQ.Tests
 ```
 
-It prints `PASS` / `FAIL` for each check and ends with a summary (**112 checks**, exit code 0 means everything passed). The checks cover:
+It prints `PASS` / `FAIL` for each check and ends with a summary (**124 checks**, exit code 0 means everything passed). The checks cover:
 
 * all 12 analytical formulas (including `M/M/1/K`, `M/M/s/K`, `M/M/∞`, and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
 * the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, `M/D/1`, finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;
+* the stochastic customer count: time-based runs give a different N(T) per seed, and over 100 replications the mean and variance of N(T) match λT (Poisson);
 * inverse-transform samplers, flexible CSV ingestion (14-column and minimal CSVs), IQR outliers, and Inter-Arrival / Service Time χ² goodness-of-fit tests;
 * the numbers quoted on the Audit page, which must match what the code actually computes.
 
