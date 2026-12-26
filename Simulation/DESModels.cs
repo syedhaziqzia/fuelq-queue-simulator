@@ -5,6 +5,12 @@ namespace FuelQ.Simulation;
 public enum TimeUnitType { Seconds, Minutes, Hours }
 public enum DistType { Exponential, Uniform, Normal, Gamma, Deterministic }
 
+public enum SimulationMode
+{
+    Continuous,
+    StochasticCpTable
+}
+
 public enum QueueDiscipline
 {
     FCFS,
@@ -34,7 +40,10 @@ public record DESSimConfig(
     DistConfig ServiceDist,
     QueueDiscipline Discipline = QueueDiscipline.FCFS,
     List<PriorityClassConfig>? PriorityClasses = null,
-    int MaxQueueCapacity = 0 // 0 = infinite; >0 = max system capacity K (servers + waiting buffer)
+    int MaxQueueCapacity = 0, // 0 = infinite; >0 = max system capacity K (servers + waiting buffer)
+    SimulationMode Mode = SimulationMode.Continuous,
+    double PoissonLambda = 2.89,
+    bool RoundServiceTimes = false
 )
 {
     public static List<PriorityClassConfig> DefaultPriorityClasses =>
@@ -43,6 +52,15 @@ public record DESSimConfig(
         new(2, "Fleet / VIP", 0.25),
         new(3, "Regular", 0.60)
     ];
+}
+
+public class PoissonCpRow
+{
+    public int X { get; set; }
+    public double Probability { get; set; }
+    public double CumulativeProbability { get; set; }
+    public double CpLookup { get; set; }
+    public string RangeDisplay => $"{CpLookup:F4} – {CumulativeProbability:F4}";
 }
 
 public class CustomerEventRow
@@ -122,5 +140,7 @@ public record DESSimulationResult(
     int CustomerLimit = 0,
     int BalkedCount = 0,
     List<PriorityKpiRow>? PriorityKpis = null,
-    QueueDiscipline Discipline = QueueDiscipline.FCFS
+    QueueDiscipline Discipline = QueueDiscipline.FCFS,
+    SimulationMode Mode = SimulationMode.Continuous,
+    List<PoissonCpRow>? PoissonCpTable = null
 );

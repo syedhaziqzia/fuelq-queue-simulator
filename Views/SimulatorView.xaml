@@ -27,6 +27,14 @@
                     <StackPanel>
                         <TextBlock Text="01  GENERAL RUN SETTINGS" Style="{StaticResource SectionLabel}"/>
 
+                        <StackPanel Margin="0,0,0,10">
+                            <TextBlock Text="SIMULATION MODE" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="CbSimMode" SelectionChanged="SimMode_Changed">
+                                <ComboBoxItem Content="Continuous DES (Inverse Transform)" IsSelected="True"/>
+                                <ComboBoxItem Content="Stochastic DES (Poisson CP Lookup Table)"/>
+                            </ComboBox>
+                        </StackPanel>
+
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -47,7 +55,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Margin="0,0,0,10">
+                        <Grid x:Name="PanelSimLimitAndDuration" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="12"/>
@@ -84,73 +92,85 @@
 
                         <!-- Arrival Distribution -->
                         <TextBlock Text="02  ARRIVAL DISTRIBUTION" Style="{StaticResource SectionLabel}"/>
-                        <ComboBox x:Name="CbSimArrDist" SelectionChanged="SimArrDist_Changed" Margin="0,0,0,8">
-                            <ComboBoxItem Content="Exponential (Poisson Arrivals)" IsSelected="True"/>
-                            <ComboBoxItem Content="Uniform [a, b]"/>
-                            <ComboBoxItem Content="Normal (Gaussian)"/>
-                            <ComboBoxItem Content="Gamma (Erlang-k Shape/Scale)"/>
-                            <ComboBoxItem Content="Deterministic (Constant D)"/>
-                        </ComboBox>
 
-                        <StackPanel x:Name="PanelSimArrExp" Margin="0,0,0,4">
-                            <TextBlock Text="MEAN INTERARRIVAL TIME" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="TbSimArrExpMean" Text="3.0"/>
-                            <TextBlock Text="λ = 1 ÷ this value" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                        <!-- Continuous Mode Arrival Distribution -->
+                        <StackPanel x:Name="PanelSimArrContinuous">
+                            <ComboBox x:Name="CbSimArrDist" SelectionChanged="SimArrDist_Changed" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Exponential (Poisson Arrivals)" IsSelected="True"/>
+                                <ComboBoxItem Content="Uniform [a, b]"/>
+                                <ComboBoxItem Content="Normal (Gaussian)"/>
+                                <ComboBoxItem Content="Gamma (Erlang-k Shape/Scale)"/>
+                                <ComboBoxItem Content="Deterministic (Constant D)"/>
+                            </ComboBox>
+
+                            <StackPanel x:Name="PanelSimArrExp" Margin="0,0,0,4">
+                                <TextBlock Text="MEAN INTERARRIVAL TIME" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimArrExpMean" Text="3.0"/>
+                                <TextBlock Text="λ = 1 ÷ this value" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <Grid x:Name="PanelSimArrUniform" Visibility="Collapsed" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="MIN (a)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrUniMin" Text="2.0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="MAX (b)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrUniMax" Text="4.0"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid x:Name="PanelSimArrNormal" Visibility="Collapsed" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="MEAN (μ_a)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrNormMean" Text="3.0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="STD DEV (σ_a)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrNormStd" Text="1.0"/>
+                                    <TextBlock Text="Negative draws are clipped to 0; keep σ ≤ mean/3 so theory matches" TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid x:Name="PanelSimArrGamma" Visibility="Collapsed" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="SHAPE (k)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrGammaShape" Text="2.0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="SCALE (θ)" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="TbSimArrGammaScale" Text="1.5"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel x:Name="PanelSimArrDet" Visibility="Collapsed" Margin="0,0,0,4">
+                                <TextBlock Text="CONSTANT INTERARRIVAL TIME (D)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="TbSimArrDetVal" Text="3.0"/>
+                                <TextBlock Text="Zero variance (Ca = 0); λ = 1 ÷ D" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            </StackPanel>
                         </StackPanel>
 
-                        <Grid x:Name="PanelSimArrUniform" Visibility="Collapsed" Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="MIN (a)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrUniMin" Text="2.0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="MAX (b)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrUniMax" Text="4.0"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid x:Name="PanelSimArrNormal" Visibility="Collapsed" Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="MEAN (μ_a)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrNormMean" Text="3.0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="STD DEV (σ_a)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrNormStd" Text="1.0"/>
-                                <TextBlock Text="Negative draws are clipped to 0; keep σ ≤ mean/3 so theory matches" TextWrapping="Wrap" FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid x:Name="PanelSimArrGamma" Visibility="Collapsed" Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="SHAPE (k)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrGammaShape" Text="2.0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="SCALE (θ)" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="TbSimArrGammaScale" Text="1.5"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel x:Name="PanelSimArrDet" Visibility="Collapsed" Margin="0,0,0,4">
-                            <TextBlock Text="CONSTANT INTERARRIVAL TIME (D)" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="TbSimArrDetVal" Text="3.0"/>
-                            <TextBlock Text="Zero variance (Ca = 0); λ = 1 ÷ D" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                        <!-- Classroom Poisson CP-Table Mode Arrival Settings -->
+                        <StackPanel x:Name="PanelSimArrCpTable" Visibility="Collapsed" Margin="0,0,0,4">
+                            <TextBlock Text="POISSON PARAMETER (λ)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="TbCpLambda" Text="3.0"/>
+                            <TextBlock Text="Number of customers (N) is calculated automatically on Run from the Poisson CP lookup table (stops at CP ≥ 0.9999). Customer 1 arrives at t = 0."
+                                       FontSize="10.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -168,9 +188,19 @@
                         </ComboBox>
 
                         <StackPanel x:Name="PanelSimSvcExp" Margin="0,0,0,8">
-                            <TextBlock Text="MEAN SERVICE DURATION" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="TbSimSvcExpMean" Text="2.0"/>
-                            <TextBlock Text="μ = 1 ÷ this value" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblSimSvcExp" Grid.Column="0" Text="MEAN SERVICE DURATION" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton x:Name="RbSvcInputMean" Content="Mean (1/μ)" IsChecked="True" FontSize="11" Margin="0,0,8,0" Checked="SvcExpInputMode_Changed"/>
+                                    <RadioButton x:Name="RbSvcInputRate" Content="Rate (μ)" FontSize="11" Checked="SvcExpInputMode_Changed"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox x:Name="TbSimSvcExpMean" Text="2.0" TextChanged="SvcExpValue_Changed"/>
+                            <TextBlock x:Name="TxtSimSvcExpHint" Text="μ = 1 ÷ this value" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                         </StackPanel>
 
                         <Grid x:Name="PanelSimSvcNormal" Visibility="Collapsed" Margin="0,0,0,8">
@@ -227,6 +257,9 @@
                             <TextBox x:Name="TbSimSvcDetVal" Text="2.0"/>
                             <TextBlock Text="Zero variance (Cs = 0); reduces to Pollaczek-Khinchine M/G/1 with σ = 0" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                         </StackPanel>
+
+                        <CheckBox x:Name="ChkCpRoundService" Visibility="Collapsed" Content="Round service times to whole integers"
+                                  Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,2,0,8"/>
 
                         <Separator Background="{StaticResource CardBorder}" Margin="0,4,0,10"/>
 
@@ -431,7 +464,7 @@
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
                     <StackPanel>
                         <TextBlock Text="SIMULATED VS. THEORETICAL QUEUEING COMPARISON" Style="{StaticResource SectionLabel}"/>
-                        <TextBlock Text="Side-by-side verification of stochastic DES outcome against theoretical Kendall steady-state formulas" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                        <TextBlock x:Name="TxtComparisonSubtitle" Text="Side-by-side verification of stochastic DES outcome against theoretical Kendall steady-state formulas" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10" TextWrapping="Wrap"/>
                         <DataGrid x:Name="GridComparison" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
                                   Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
                             <DataGrid.Columns>
@@ -469,6 +502,24 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <!-- ══ POISSON CP & LOOKUP TABLE (visible in Stochastic CP-Table mode) ══ -->
+                <Border x:Name="BorderCpTable" Visibility="Collapsed" Background="{StaticResource CardSurface}" BorderBrush="{StaticResource AccentCyanBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="POISSON CUMULATIVE PROBABILITY (CP) LOOKUP TABLE" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock x:Name="TxtCpTableSubtitle" Text="Poisson CDF stopping when CP rounds to 1.0000 (4 d.p.)" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                        <DataGrid x:Name="GridCpTable" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="280" PreviewMouseWheel="NestedGrid_PreviewMouseWheel"
+                                  Background="Transparent" BorderThickness="0" RowBackground="{StaticResource RowBase}" AlternatingRowBackground="{StaticResource RowAlternate}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="x (IAT)" Binding="{Binding X}" Width="90"/>
+                                <DataGridTextColumn Header="P(X = x)" Binding="{Binding Probability, StringFormat=F6}" Width="130"/>
+                                <DataGridTextColumn Header="CP (Cumulative)" Binding="{Binding CumulativeProbability, StringFormat=F4}" Width="140"/>
+                                <DataGridTextColumn Header="CP Lookup" Binding="{Binding CpLookup, StringFormat=F4}" Width="130"/>
+                                <DataGridTextColumn Header="Random Number Range" Binding="{Binding RangeDisplay}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
                 <!-- ══ SECTION 1: RANDOM NUMBER DRAW TABLE ══ -->
                 <Border Background="{StaticResource CardSurface}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">

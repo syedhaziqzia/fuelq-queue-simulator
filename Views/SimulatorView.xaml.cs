@@ -25,9 +25,52 @@ public partial class SimulatorView : UserControl
             {
                 _loaded = true;
                 UpdatePrioritySumBadge();
+                UpdateSvcExpHint();
                 RunSimulation();
             }
         };
+    }
+
+    private bool IsCpTableMode => CbSimMode.SelectedIndex == 1;
+
+    private void SimMode_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loaded) return;
+        bool cpMode = IsCpTableMode;
+
+        PanelSimLimitAndDuration.Visibility = cpMode ? Visibility.Collapsed : Visibility.Visible;
+        PanelSimArrContinuous.Visibility    = cpMode ? Visibility.Collapsed : Visibility.Visible;
+        PanelSimArrCpTable.Visibility       = cpMode ? Visibility.Visible : Visibility.Collapsed;
+        ChkCpRoundService.Visibility        = cpMode ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SvcExpInputMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loaded) return;
+        UpdateSvcExpHint();
+    }
+
+    private void SvcExpValue_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_loaded) return;
+        UpdateSvcExpHint();
+    }
+
+    private void UpdateSvcExpHint()
+    {
+        bool isRate = RbSvcInputRate.IsChecked == true;
+        LblSimSvcExp.Text = isRate ? "SERVICE RATE (μ)" : "MEAN SERVICE DURATION";
+        if (double.TryParse(TbSimSvcExpMean.Text, out double val) && val > 0)
+        {
+            double inv = 1.0 / val;
+            TxtSimSvcExpHint.Text = isRate
+                ? $"Mean service time = {inv:F4} (1 ÷ {val:G})"
+                : $"μ = {inv:F4} (1 ÷ {val:G})";
+        }
+        else
+        {
+            TxtSimSvcExpHint.Text = isRate ? "Mean service time = 1 ÷ this value" : "μ = 1 ÷ this value";
+        }
     }
 
     private void SimArrDist_Changed(object sender, SelectionChangedEventArgs e)
@@ -121,12 +164,19 @@ public partial class SimulatorView : UserControl
     private void ResetSim_Click(object sender, RoutedEventArgs e)
     {
         if (_isRunning) return;
+        CbSimMode.SelectedIndex = 0;
         TbSimServers.Text = "2";
         CbSimTimeUnit.SelectedIndex = 0; // Minutes
+        PanelSimLimitAndDuration.Visibility = Visibility.Visible;
         TbSimCustomerLimit.Text = "20000";
         TbSimDurationCap.Text = "10000000";
         TbSimSeed.Text = "42";
         TbSimCapacityK.Text = "0";
+        TbCpLambda.Text = "3.0";
+        ChkCpRoundService.IsChecked = false;
+        ChkCpRoundService.Visibility = Visibility.Collapsed;
+        PanelSimArrContinuous.Visibility = Visibility.Visible;
+        PanelSimArrCpTable.Visibility = Visibility.Collapsed;
 
         CbSimArrDist.SelectedIndex = 0;
         TbSimArrExpMean.Text = "3.0";
@@ -139,6 +189,7 @@ public partial class SimulatorView : UserControl
         TbSimArrDetVal.Text = "3.0";
 
         CbSimSvcDist.SelectedIndex = 0;
+        RbSvcInputMean.IsChecked = true;
         TbSimSvcExpMean.Text = "2.0";
         TbSimSvcNormMean.Text = "2.0";
         TbSimSvcNormStd.Text = "0.8";
@@ -174,6 +225,7 @@ public partial class SimulatorView : UserControl
         PanelSimSvcDet.Visibility     = Visibility.Collapsed;
 
         UpdatePrioritySumBadge();
+        UpdateSvcExpHint();
         RunSimulation();
     }
 
@@ -295,10 +347,15 @@ public partial class SimulatorView : UserControl
                 svcConfig = new DistConfig(DistType.Deterministic, sDet);
                 break;
             default: // Exponential
-                double sExpMean = double.TryParse(TbSimSvcExpMean.Text, out double sem) ? sem : 2.0;
+                double sExpVal = double.TryParse(TbSimSvcExpMean.Text, out double sem) && sem > 0 ? sem : 2.0;
+                double sExpMean = RbSvcInputRate.IsChecked == true ? 1.0 / sExpVal : sExpVal;
                 svcConfig = new DistConfig(DistType.Exponential, sExpMean);
                 break;
         }
+
+        var simMode = IsCpTableMode ? SimulationMode.StochasticCpTable : SimulationMode.Continuous;
+        double cpLambda = double.TryParse(TbCpLambda.Text, out double cl) && cl > 0 ? cl : 3.0;
+        bool roundSvc = ChkCpRoundService.IsChecked == true;
 
         var discipline = CbQueueDiscipline.SelectedIndex switch
         {
@@ -324,7 +381,7 @@ public partial class SimulatorView : UserControl
             }
         }
 
-        return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig, discipline, prioClasses, capacityK);
+        return new DESSimConfig(servers, unit, limit, duration, seed, arrConfig, svcConfig, discipline, prioClasses, capacityK, simMode, cpLambda, roundSvc);
     }
 
     private void DisplaySimulationResult(DESSimulationResult res, double[] xs, double[] ys, double[] waitVals, string[] waitLabels)
@@ -389,6 +446,22 @@ public partial class SimulatorView : UserControl
         ColRandPrioLabel.Visibility = prioColVis;
         ColEventPriority.Visibility = prioColVis;
         ColEventPreempted.Visibility = prioColVis;
+
+        // Poisson CP Lookup Table (visible only in Stochastic CP-Table mode)
+        bool isCpMode = res.Mode == SimulationMode.StochasticCpTable && res.PoissonCpTable != null && res.PoissonCpTable.Count > 0;
+        BorderCpTable.Visibility = isCpMode ? Visibility.Visible : Visibility.Collapsed;
+        GridCpTable.ItemsSource = res.PoissonCpTable;
+        if (isCpMode)
+        {
+            double lam = double.TryParse(TbCpLambda.Text, out double cl) && cl > 0 ? cl : 3.0;
+            int lastX = res.PoissonCpTable![^1].X;
+            TxtCpTableSubtitle.Text = $"λ = {lam:G} → Post-calculation customers: {res.PoissonCpTable.Count} (x = 0..{lastX}; stopped when CP reached 1.0000). Customer 1 arrives at t = 0.";
+            TxtComparisonSubtitle.Text = $"Note: Stochastic DES (Poisson CP Lookup Table) runs a finite {res.PoissonCpTable.Count}-customer trace, so sample averages naturally fluctuate around infinite-horizon steady-state theory.";
+        }
+        else
+        {
+            TxtComparisonSubtitle.Text = "Side-by-side verification of stochastic DES outcome against theoretical Kendall steady-state formulas";
+        }
 
         // Comparison Table
         GridComparison.ItemsSource = res.ComparisonRows;

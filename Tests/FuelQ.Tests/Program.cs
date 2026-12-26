@@ -559,6 +559,64 @@ t.Section("Group G field dataset (built-in)");
         $"Exp={chiCsv.ChiSquareStat:F2}, Poisson={chiCsvPoisson.ChiSquareStat:F2}, Gamma={chiCsvGamma.ChiSquareStat:F2}");
 }
 
+// ── Classroom Poisson CP-Table DES Mode ───────────────────────────
+t.Section("Classroom Poisson CP-Table DES Mode");
+{
+    var cp289 = GeneralDESimulator.BuildPoissonCpTable(2.89);
+    t.True("CP", "Poisson CP table for λ = 2.89 produces exactly 12 rows (x = 0..11) stopping at CP = 1.0000",
+        cp289.Count == 12 && cp289[0].X == 0 && cp289[^1].X == 11 &&
+        cp289[0].CpLookup == 0.0 && cp289[^1].CumulativeProbability == 1.0,
+        $"rows={cp289.Count}, lastX={cp289[^1].X}, lastCP={cp289[^1].CumulativeProbability:F4}");
+
+    bool contiguous = true;
+    for (int i = 1; i < cp289.Count; i++)
+    {
+        if (Math.Abs(cp289[i].CpLookup - cp289[i - 1].CumulativeProbability) > 1e-9)
+            contiguous = false;
+    }
+    t.True("CP", "CP lookup intervals are contiguous from 0.0000 to 1.0000", contiguous);
+
+    var cpRun = GeneralDESimulator.Run(new DESSimConfig(
+        NumServers: 1,
+        TimeUnit: TimeUnitType.Minutes,
+        CustomerLimit: 20_000, // must be overridden by CP table row count (12)
+        DurationLimit: 10,     // must not truncate CP-table run
+        RandomSeed: 42,
+        ArrivalDist: new DistConfig(DistType.Exponential, 3.0),
+        ServiceDist: new DistConfig(DistType.Exponential, 1.0 / 9.89),
+        Mode: SimulationMode.StochasticCpTable,
+        PoissonLambda: 2.89,
+        RoundServiceTimes: false));
+
+    t.True("CP", "Stochastic CP-Table run with λ = 2.89 serves exactly 12 customers and starts Customer 1 at t = 0",
+        cpRun.TotalCustomersServed == 12 &&
+        cpRun.CustomerRows.Count == 12 &&
+        cpRun.PoissonCpTable != null && cpRun.PoissonCpTable.Count == 12 &&
+        cpRun.CustomerRows[0].ArrivalTime == 0.0 &&
+        cpRun.CustomerRows[0].InterarrivalTime == 0.0 &&
+        cpRun.CustomerRows[0].ArrivalRandom == 0.0 &&
+        cpRun.CustomerRows.All(r => r.InterarrivalTime >= 0 && r.InterarrivalTime <= 11 && r.InterarrivalTime == Math.Floor(r.InterarrivalTime)),
+        $"served={cpRun.TotalCustomersServed}, c1Arr={cpRun.CustomerRows[0].ArrivalTime}");
+
+    var cpRounded = GeneralDESimulator.Run(new DESSimConfig(
+        NumServers: 2,
+        TimeUnit: TimeUnitType.Minutes,
+        CustomerLimit: 20_000,
+        DurationLimit: 100,
+        RandomSeed: 42,
+        ArrivalDist: new DistConfig(DistType.Exponential, 3.0),
+        ServiceDist: new DistConfig(DistType.Exponential, 9.89),
+        Discipline: QueueDiscipline.PriorityNonPreemptive,
+        Mode: SimulationMode.StochasticCpTable,
+        PoissonLambda: 2.89,
+        RoundServiceTimes: true));
+
+    t.True("CP", "CP-Table mode supports Priority discipline and integer-rounded service times (12 customers)",
+        cpRounded.TotalCustomersServed == 12 &&
+        cpRounded.CustomerRows.All(r => r.ServiceTime >= 1.0 && r.ServiceTime == Math.Floor(r.ServiceTime)),
+        $"served={cpRounded.TotalCustomersServed}");
+}
+
 return t.Summary();
 
 // ── Helpers ───────────────────────────────────────────────────────

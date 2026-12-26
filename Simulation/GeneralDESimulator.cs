@@ -20,21 +20,79 @@ public static class GeneralDESimulator
 
     public static DESSimulationResult Run(DESSimConfig cfg)
     {
-        if (cfg.Discipline != QueueDiscipline.FCFS || cfg.MaxQueueCapacity > 0)
-            return RunEventDriven(cfg);
+        List<PoissonCpRow>? cpTable = cfg.Mode == SimulationMode.StochasticCpTable
+            ? BuildPoissonCpTable(cfg.PoissonLambda)
+            : null;
 
-        return RunFcfsInfinite(cfg);
+        if (cfg.Discipline != QueueDiscipline.FCFS || cfg.MaxQueueCapacity > 0)
+            return RunEventDriven(cfg, cpTable);
+
+        return RunFcfsInfinite(cfg, cpTable);
     }
 
     /// <summary>
-    /// Existing FCFS infinite-capacity code path kept intact for exact reproducibility.
+    /// Builds the classroom Poisson Cumulative Probability (CP) lookup table for a given λ,
+    /// starting at x = 0 and stopping as soon as CP(x) rounds to 1.0000 (4 decimal places).
+    /// The resulting row count determines the post-calculation number of customers N.
     /// </summary>
-    private static DESSimulationResult RunFcfsInfinite(DESSimConfig cfg)
+    public static List<PoissonCpRow> BuildPoissonCpTable(double lambda)
+    {
+        double lam = lambda > 0 ? lambda : 1.0;
+        var rows = new List<PoissonCpRow>();
+
+        double p = Math.Exp(-lam);
+        double cp = 0.0;
+        double prevCpDisplay = 0.0;
+
+        for (int x = 0; x <= 500; x++)
+        {
+            if (x > 0)
+                p *= lam / x;
+
+            cp += p;
+            double cpRounded = Math.Min(1.0, Math.Round(cp, 4, MidpointRounding.AwayFromZero));
+
+            rows.Add(new PoissonCpRow
+            {
+                X = x,
+                Probability = Math.Round(p, 6),
+                CumulativeProbability = cpRounded,
+                CpLookup = prevCpDisplay
+            });
+
+            prevCpDisplay = cpRounded;
+
+            if (cp >= 0.9999 || cpRounded >= 1.0)
+                break;
+        }
+
+        if (rows.Count > 0)
+            rows[^1].CumulativeProbability = 1.0;
+
+        return rows;
+    }
+
+    private static int LookupInterarrival(double r, List<PoissonCpRow> cpTable)
+    {
+        for (int i = 0; i < cpTable.Count; i++)
+        {
+            if (r <= cpTable[i].CumulativeProbability)
+                return cpTable[i].X;
+        }
+        return cpTable[^1].X;
+    }
+
+    /// <summary>
+    /// Existing FCFS infinite-capacity code path kept intact for exact reproducibility,
+    /// with optional classroom Poisson CP-table arrival mapping.
+    /// </summary>
+    private static DESSimulationResult RunFcfsInfinite(DESSimConfig cfg, List<PoissonCpRow>? cpTable = null)
     {
         var rng = new Random(cfg.RandomSeed);
+        bool isCpMode = cpTable != null && cpTable.Count > 0;
         int numServers = Math.Max(1, cfg.NumServers);
-        int maxCustomers = Math.Max(1, cfg.CustomerLimit);
-        double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
+        int maxCustomers = isCpMode ? cpTable!.Count : Math.Max(1, cfg.CustomerLimit);
+        double maxDuration = isCpMode ? double.MaxValue : (cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue);
 
         string timeUnitStr = FormatTimeUnit(cfg.TimeUnit);
 
@@ -58,8 +116,26 @@ public static class GeneralDESimulator
 
         for (int i = 1; i <= maxCustomers; i++)
         {
-            double rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
-            double iat = SampleDist(cfg.ArrivalDist, rArr, arrDistInst);
+            double rArr;
+            double iat;
+            if (isCpMode)
+            {
+                if (i == 1)
+                {
+                    rArr = 0.0;
+                    iat = 0.0;
+                }
+                else
+                {
+                    rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+                    iat = LookupInterarrival(rArr, cpTable!);
+                }
+            }
+            else
+            {
+                rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+                iat = SampleDist(cfg.ArrivalDist, rArr, arrDistInst);
+            }
             currentArrival += iat;
 
             if (currentArrival > maxDuration)
@@ -70,6 +146,8 @@ public static class GeneralDESimulator
 
             double rSvc = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
             double svc = SampleDist(cfg.ServiceDist, rSvc, svcDistInst);
+            if (isCpMode && cfg.RoundServiceTimes)
+                svc = Math.Max(1.0, Math.Round(svc, MidpointRounding.AwayFromZero));
 
             // Find earliest available server
             int bestServer = 0;
@@ -181,7 +259,9 @@ public static class GeneralDESimulator
             CustomerLimit: maxCustomers,
             BalkedCount: 0,
             PriorityKpis: null,
-            Discipline: QueueDiscipline.FCFS
+            Discipline: QueueDiscipline.FCFS,
+            Mode: cfg.Mode,
+            PoissonCpTable: cpTable
         );
     }
 
@@ -225,14 +305,15 @@ public static class GeneralDESimulator
 
     /// <summary>
     /// Event-driven DES supporting Non-Preemptive Priority, Preemptive-Resume Priority,
-    /// and finite system capacity K (balking / blocking).
+    /// finite system capacity K (balking / blocking), and optional classroom Poisson CP-table mode.
     /// </summary>
-    private static DESSimulationResult RunEventDriven(DESSimConfig cfg)
+    private static DESSimulationResult RunEventDriven(DESSimConfig cfg, List<PoissonCpRow>? cpTable = null)
     {
         var rng = new Random(cfg.RandomSeed);
+        bool isCpMode = cpTable != null && cpTable.Count > 0;
         int numServers = Math.Max(1, cfg.NumServers);
-        int maxCustomers = Math.Max(1, cfg.CustomerLimit);
-        double maxDuration = cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue;
+        int maxCustomers = isCpMode ? cpTable!.Count : Math.Max(1, cfg.CustomerLimit);
+        double maxDuration = isCpMode ? double.MaxValue : (cfg.DurationLimit > 0 ? cfg.DurationLimit : double.MaxValue);
         int effectiveK = cfg.MaxQueueCapacity > 0 ? Math.Max(numServers, cfg.MaxQueueCapacity) : 0;
         bool isPriority = cfg.Discipline != QueueDiscipline.FCFS;
         bool isPreemptive = cfg.Discipline == QueueDiscipline.PriorityPreemptiveResume;
@@ -268,8 +349,26 @@ public static class GeneralDESimulator
         {
             if (nextCustNum > maxCustomers) return null;
 
-            double rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
-            double iat = SampleDist(cfg.ArrivalDist, rArr, arrDistInst);
+            double rArr;
+            double iat;
+            if (isCpMode)
+            {
+                if (nextCustNum == 1)
+                {
+                    rArr = 0.0;
+                    iat = 0.0;
+                }
+                else
+                {
+                    rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+                    iat = LookupInterarrival(rArr, cpTable!);
+                }
+            }
+            else
+            {
+                rArr = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
+                iat = SampleDist(cfg.ArrivalDist, rArr, arrDistInst);
+            }
             currentArrivalClock += iat;
 
             if (currentArrivalClock > maxDuration)
@@ -280,6 +379,8 @@ public static class GeneralDESimulator
 
             double rSvc = Math.Clamp(Math.Round(rng.NextDouble(), 4), MinR, MaxR);
             double svc = SampleDist(cfg.ServiceDist, rSvc, svcDistInst);
+            if (isCpMode && cfg.RoundServiceTimes)
+                svc = Math.Max(1.0, Math.Round(svc, MidpointRounding.AwayFromZero));
 
             double rPrio = 0.0;
             int prio = 1;
@@ -532,7 +633,9 @@ public static class GeneralDESimulator
             CustomerLimit: maxCustomers,
             BalkedCount: balkedCount,
             PriorityKpis: priorityKpis,
-            Discipline: cfg.Discipline
+            Discipline: cfg.Discipline,
+            Mode: cfg.Mode,
+            PoissonCpTable: cpTable
         );
     }
 
@@ -789,7 +892,9 @@ public static class GeneralDESimulator
     {
         var list = new List<TheoreticalComparisonRow>();
 
-        var (arrMean, arrVar) = Moments(cfg.ArrivalDist);
+        var (arrMean, arrVar) = cfg.Mode == SimulationMode.StochasticCpTable
+            ? (cfg.PoissonLambda > 0 ? cfg.PoissonLambda : 1.0, cfg.PoissonLambda > 0 ? cfg.PoissonLambda : 1.0)
+            : Moments(cfg.ArrivalDist);
         var (svcMean, svcVar) = Moments(cfg.ServiceDist);
         double theoLambda = arrMean > 0 ? 1.0 / arrMean : 1.0;
         double theoMu     = svcMean > 0 ? 1.0 / svcMean : 1.0;
