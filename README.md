@@ -8,7 +8,7 @@
 
 *Models, analyzes, and simulates the multi-server stochastic vehicle queuing system at the Shell Petrol Pump forecourt located at Maskan Chowrangi, Gulshan-e-Iqbal, Karachi.*
 
-[![Tests](https://img.shields.io/badge/Tests-118%20passing-brightgreen)](Tests/FuelQ.Tests)
+[![Tests](https://img.shields.io/badge/Tests-122%20passing-brightgreen)](Tests/FuelQ.Tests)
 [![.NET](https://img.shields.io/badge/.NET-10.0+-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp)](https://learn.microsoft.com/en-us/dotnet/csharp/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20Native-0078D4?logo=windows)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -121,9 +121,9 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 </details>
 
 <details>
-<summary><strong>3. Discrete Event Simulator (DES)</strong> — FCFS &amp; Priority (Non-Preemptive / Preemptive-Resume), Capacity K &amp; theoretical verification</summary>
+<summary><strong>3. Discrete Event Simulator (DES)</strong> — Stochastic Poisson CP-Table &amp; Continuous Inverse-Transform DES, Priority, Capacity K &amp; theoretical verification</summary>
 
-*Stochastic simulation engine supporting FCFS, Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 classes via inverse-transform R_prio), optional system capacity K (balked/blocked KPI), custom distributions (Exponential, Normal, Uniform, Gamma, Deterministic), Per-Priority KPI Summary, and theoretical verification.*
+*Dual-mode stochastic simulation engine featuring **Stochastic DES (Poisson CP Lookup Table)** (default — auto-derives customer count `N` from the Poisson CDF stopping at `CP ≥ 0.9999` with full CP/Lookup table display and optional integer service-time rounding) and **Continuous DES (Inverse Transform)**, supporting FCFS, Non-Preemptive Priority, and Preemptive-Resume Priority (2 or 3 classes via `R_prio`), optional system capacity `K` (balked/blocked KPI), Rate (`μ`) vs. Mean (`1/μ`) Exponential service input, custom distributions (Exponential, Normal, Uniform, Gamma, Deterministic), Per-Priority KPI Summary, and theoretical verification.*
 
 ![Discrete Event Simulator](Assets/screenshot-03.png)
 
@@ -154,7 +154,7 @@ If someone wants to run FuelQ on Windows 10/11 (64-bit) without installing .NET 
 ## 🌟 Key Features
 
 * **Analytical Queueing Solvers:** Exact and approximation solutions for **8 Kendall models**: **M/M/1**, **M/M/s** (Erlang-C), **M/G/1** (Pollaczek-Khinchine), **M/G/s** (Allen-Cunneen), **G/G/1** (Kingman), **G/G/s**, **M/M/s/K** (blocking probability `P_K` and `λ_eff`), and **M/M/1 Priority** (Cobham non-preemptive per-class `Wq` and `W`).
-* **Discrete Event Simulator (DES Simulator page):** Supports **FCFS** (exact Lindley-recursion inverse-transform table), **Non-Preemptive Priority**, and **Preemptive-Resume Priority** (configurable 2 or 3 classes sampled via `R_prio`, with Per-Priority KPI Summary and preemption tracking), optional **finite system capacity `K`** with Balked/Blocked KPI, and **Exponential, Normal, Uniform, Gamma (Erlang-k), and Deterministic** distributions.
+* **Discrete Event Simulator (DES Simulator page):** Supports **Stochastic DES (Poisson CP Lookup Table)** (default — auto-derives post-calculation customer count `N` from Poisson `CP ≥ 0.9999`, displays the CP & Lookup table, and supports optional integer service-time rounding) and **Continuous DES (Inverse Transform)**, across **FCFS**, **Non-Preemptive Priority**, and **Preemptive-Resume Priority** (configurable 2 or 3 classes sampled via `R_prio`, with Per-Priority KPI Summary and preemption tracking), optional **finite system capacity `K`** with Balked/Blocked KPI, **Rate (`μ`) vs. Mean (`1/μ`)** Exponential service toggle, and **Exponential, Normal, Uniform, Gamma (Erlang-k), and Deterministic** distributions.
 * **Forecourt-Specific Modeling:** Event-list DES for Shell Maskan with a 70/30 motorcycle/car fleet mix (a model parameter) and cash vs. card lane segregation, with shortest-queue pump routing.
 * **Observation Data & Goodness-of-Fit:** 300-vehicle **Group G real field dataset** (default) plus a 300-vehicle synthetic baseline, **flexible CSV loader** (supports full 14-column CSVs as well as minimal 1/2/3-column CSVs with header aliases or timestamp-derived IAT), shift/window filter, IQR outlier detection on service times, and a **Pearson Chi-Square (χ²) Goodness-of-Fit test** (α = 0.05) for **Inter-Arrival Time, Arrivals/min (Poisson), and Service Time** against Exponential, Normal, Uniform, Gamma, and Poisson distributions.
 * **Model Benchmarking & Sensitivity:** Side-by-side analytical vs. simulated validation, Lq vs. ρ sensitivity curves, and one-click LaTeX table exports.
@@ -233,10 +233,10 @@ The calculation and simulation logic has an automated verification suite that ne
 dotnet run --project Tests/FuelQ.Tests
 ```
 
-It prints `PASS` / `FAIL` for each check and ends with a summary (**118 checks**, exit code 0 means everything passed). The checks cover:
+It prints `PASS` / `FAIL` for each check and ends with a summary (**122 checks**, exit code 0 means everything passed). The checks cover:
 
 * all 8 analytical formulas (including `M/M/s/K` and Cobham Priority `M/M/1` with Kleinrock conservation) against known textbook values;
-* the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, deterministic service (`M/G/1` with σ = 0), finite capacity `K` blocking, the `Q(t)` timeline, and Little's Law;
+* the DES engine against queueing theory, including FCFS baseline stability, Non-Preemptive & Preemptive-Resume priority ordering and work conservation, deterministic service (`M/G/1` with σ = 0), finite capacity `K` blocking, the `Q(t)` timeline, Little's Law, and **Stochastic Poisson CP-Table** customer derivation (`λ = 2.89 → 12` customers), contiguous lookup ranges, and rounded service times;
 * inverse-transform samplers, flexible CSV ingestion (14-column and minimal CSVs), IQR outliers, and Inter-Arrival / Service Time χ² goodness-of-fit tests;
 * the numbers quoted on the Audit page, which must match what the code actually computes.
 
