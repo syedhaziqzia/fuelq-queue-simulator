@@ -30,8 +30,8 @@
                         <StackPanel Margin="0,0,0,10">
                             <TextBlock Text="SIMULATION MODE" Style="{StaticResource FieldLabel}"/>
                             <ComboBox x:Name="CbSimMode" SelectionChanged="SimMode_Changed">
-                                <ComboBoxItem Content="Continuous DES (Inverse Transform)" IsSelected="True"/>
-                                <ComboBoxItem Content="Stochastic DES (Poisson CP Lookup Table)"/>
+                                <ComboBoxItem Content="Continuous DES (Inverse Transform)"/>
+                                <ComboBoxItem Content="Stochastic DES (Poisson CP Lookup Table)" IsSelected="True"/>
                             </ComboBox>
                         </StackPanel>
 
@@ -55,7 +55,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid x:Name="PanelSimLimitAndDuration" Margin="0,0,0,10">
+                        <Grid x:Name="PanelSimLimitAndDuration" Visibility="Collapsed" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="12"/>
@@ -94,7 +94,7 @@
                         <TextBlock Text="02  ARRIVAL DISTRIBUTION" Style="{StaticResource SectionLabel}"/>
 
                         <!-- Continuous Mode Arrival Distribution -->
-                        <StackPanel x:Name="PanelSimArrContinuous">
+                        <StackPanel x:Name="PanelSimArrContinuous" Visibility="Collapsed">
                             <ComboBox x:Name="CbSimArrDist" SelectionChanged="SimArrDist_Changed" Margin="0,0,0,8">
                                 <ComboBoxItem Content="Exponential (Poisson Arrivals)" IsSelected="True"/>
                                 <ComboBoxItem Content="Uniform [a, b]"/>
@@ -166,7 +166,7 @@
                         </StackPanel>
 
                         <!-- Classroom Poisson CP-Table Mode Arrival Settings -->
-                        <StackPanel x:Name="PanelSimArrCpTable" Visibility="Collapsed" Margin="0,0,0,4">
+                        <StackPanel x:Name="PanelSimArrCpTable" Visibility="Visible" Margin="0,0,0,4">
                             <TextBlock Text="POISSON PARAMETER (λ)" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="TbCpLambda" Text="3.0"/>
                             <TextBlock Text="Number of customers (N) is calculated automatically on Run from the Poisson CP lookup table (stops at CP ≥ 0.9999). Customer 1 arrives at t = 0."
@@ -258,7 +258,7 @@
                             <TextBlock Text="Zero variance (Cs = 0); reduces to Pollaczek-Khinchine M/G/1 with σ = 0" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                         </StackPanel>
 
-                        <CheckBox x:Name="ChkCpRoundService" Visibility="Collapsed" Content="Round service times to whole integers"
+                        <CheckBox x:Name="ChkCpRoundService" Visibility="Visible" Content="Round service times to whole integers"
                                   Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,2,0,8"/>
 
                         <Separator Background="{StaticResource CardBorder}" Margin="0,4,0,10"/>

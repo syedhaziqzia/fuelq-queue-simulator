@@ -164,19 +164,19 @@ public partial class SimulatorView : UserControl
     private void ResetSim_Click(object sender, RoutedEventArgs e)
     {
         if (_isRunning) return;
-        CbSimMode.SelectedIndex = 0;
+        CbSimMode.SelectedIndex = 1; // Stochastic DES (Poisson CP Lookup Table)
         TbSimServers.Text = "2";
         CbSimTimeUnit.SelectedIndex = 0; // Minutes
-        PanelSimLimitAndDuration.Visibility = Visibility.Visible;
+        PanelSimLimitAndDuration.Visibility = Visibility.Collapsed;
         TbSimCustomerLimit.Text = "20000";
         TbSimDurationCap.Text = "10000000";
         TbSimSeed.Text = "42";
         TbSimCapacityK.Text = "0";
         TbCpLambda.Text = "3.0";
         ChkCpRoundService.IsChecked = false;
-        ChkCpRoundService.Visibility = Visibility.Collapsed;
-        PanelSimArrContinuous.Visibility = Visibility.Visible;
-        PanelSimArrCpTable.Visibility = Visibility.Collapsed;
+        ChkCpRoundService.Visibility = Visibility.Visible;
+        PanelSimArrContinuous.Visibility = Visibility.Collapsed;
+        PanelSimArrCpTable.Visibility = Visibility.Visible;
 
         CbSimArrDist.SelectedIndex = 0;
         TbSimArrExpMean.Text = "3.0";
